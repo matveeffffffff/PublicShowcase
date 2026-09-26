@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hmac
+import time
 import uuid
 import base64
 import hashlib
@@ -146,3 +148,109 @@ class YooKassaClient:
         if r.status_code >= 400:
             raise YooKassaError(r.text[:500])
         return r.json()
+
+
+
+class SmerchError(RuntimeError):
+    pass
+
+
+class SmerchClient:
+    """Клиент Smerch.io (Merchant Integration API v1, HMAC v2)."""
+
+    def __init__(self, api_key: str, api_url: str):
+        self.api_key = api_key
+        self.client = httpx.AsyncClient(
+            base_url=api_url.rstrip("/"),
+            timeout=httpx.Timeout(20.0),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+        )
+
+    async def close(self):
+        await self.client.aclose()
+
+    @staticmethod
+    def _canonical(method: str, path: str, query: str, request_id: str, timestamp: str, body: bytes) -> str:
+        body_hash = hashlib.sha256(body).hexdigest()
+        return "\n".join([method.upper(), path, query, request_id, timestamp, body_hash])
+
+    def _sign(self, canonical: str) -> str:
+        return hmac.new(
+            self.api_key.encode("utf-8"),
+            canonical.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+    async def _request(self, method: str, path: str, payload: dict | None = None, query: str = "") -> dict:
+        body = b""
+        if payload is not None:
+            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+        timestamp = str(int(time.time()))
+        request_id = str(uuid.uuid4())
+        canonical = self._canonical(method, path, query, request_id, timestamp, body)
+        signature = self._sign(canonical)
+
+        headers = {
+            "X-Api-Key": self.api_key,
+            "X-Timestamp": timestamp,
+            "X-Smerch-Request-Id": request_id,
+            "X-Signature-Version": "v2",
+            "X-Signature": signature,
+        }
+
+        url = path + (f"?{query}" if query else "")
+        response = await self.client.request(
+            method, url, content=body if body else None, headers=headers,
+        )
+        if response.status_code >= 400:
+            raise SmerchError(f"{response.status_code}: {response.text[:500]}")
+        return response.json()
+
+    async def create_payment(
+        self,
+        amount: Decimal,
+        currency: str,
+        payment_method: str,
+        external_id: str,
+        description: str,
+        user_id: str | None = None,
+        user_name: str | None = None,
+    ) -> tuple[str, str]:
+        amount_minor = int((amount * Decimal(100)).quantize(Decimal("1")))
+        metadata: dict[str, str] = {}
+        if user_id:
+            metadata["userId"] = user_id
+        if user_name:
+            metadata["userName"] = user_name
+
+        payload: dict = {
+            "amount": amount_minor,
+            "currency": currency.upper(),
+            "payment_method": payment_method,
+            "external_id": external_id,
+            "description": description[:255],
+        }
+        if metadata:
+            payload["metadata"] = metadata
+
+        data = await self._request("POST", "/integration/transactions", payload)
+        tx = data.get("transaction") if isinstance(data.get("transaction"), dict) else data
+        tx_uuid = tx.get("uuid") or data.get("uuid")
+        payment_url = (
+            data.get("payment_url")
+            or tx.get("payment_url")
+            or (data.get("data") or {}).get("payment_url")
+        )
+        if not tx_uuid or not payment_url:
+            raise SmerchError(f"Smerch response has no uuid or payment_url: {str(data)[:300]}")
+        return str(tx_uuid), str(payment_url)
+
+    async def get_transaction(self, tx_uuid: str) -> dict:
+        return await self._request("GET", f"/integration/transactions/{tx_uuid}")
+
+    async def set_webhook(self, url: str, enabled: bool = True) -> dict:
+        return await self._request("PUT", "/integration/webhook", {"url": url, "enabled": enabled})
+
+    async def get_webhook(self) -> dict:
+        return await self._request("GET", "/integration/webhook")

@@ -97,6 +97,10 @@ class Settings:
     payment_smerch_enabled: bool
     smerch_api_url: str
     smerch_api_key: str
+    smerch_api_key: str
+    smerch_webhook_url: str
+    smerch_payment_method: str
+    smerch_currency: str
     xui_base_url: str
     xui_api_token: str
     xui_web_base_path: str
@@ -148,8 +152,12 @@ def load_settings() -> Settings:
         payment_stars_enabled=env_bool("PAYMENT_STARS_ENABLED", True),
         payment_crypto_enabled=env_bool("PAYMENT_HELEKET_ENABLED", True),
         payment_smerch_enabled=env_bool("PAYMENT_SMERCH_ENABLED", True),
-        smerch_api_url=env("SMERCH_API_URL", ""),
+        smerch_api_url=env("SMERCH_API_URL", "https://api.smerch.io/api/v1").rstrip("/"),
         smerch_api_key=env("SMERCH_API_KEY", ""),
+        smerch_webhook_secret=env("SMERCH_WEBHOOK_SECRET", ""),
+        smerch_webhook_url=env("SMERCH_WEBHOOK_URL", ""),
+        smerch_payment_method=env("SMERCH_PAYMENT_METHOD", "sbp"),
+        smerch_currency=env("SMERCH_CURRENCY", "RUB").upper(),
         xui_base_url=env("XUI_BASE_URL", required=True).rstrip("/"),
         xui_api_token=env("XUI_API_TOKEN", required=True),
         xui_web_base_path=env("XUI_WEB_BASE_PATH", "/"),

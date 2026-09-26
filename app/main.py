@@ -54,7 +54,7 @@ from .db import (
     get_or_create_user,
     create_or_reactivate_promo,
 )
-from .payments import HeleketClient, YooKassaClient
+from .payments import HeleketClient, SmerchClient, YooKassaClient
 from .qr_generator import generate_qr_png
 from .xui import XUIClient, ms
 
@@ -83,6 +83,12 @@ heleket = (
         heleket_merchant_id
         and heleket_api_key
     )
+    else None
+)
+
+smerch = (
+    SmerchClient(settings.smerch_api_key, settings.smerch_api_url)
+    if settings.smerch_api_key and settings.smerch_api_url
     else None
 )
 
@@ -1014,13 +1020,9 @@ async def buy_plan(callback: CallbackQuery):
     discount_percent = promo.discount_percent if promo and (not promo.max_uses or promo.uses < promo.max_uses) else 0
     amount = (plan.price * Decimal(100 - discount_percent) / Decimal(100)).quantize(Decimal("0.01"))
 
-    if method == "smerch":
-        await callback.answer(
-            "СБП smerch.io пока не подключён к платёжному API.",
-            show_alert=True,
-        )
+    if method == "smerch" and smerch is None:
+        await callback.answer("Smerch не настроен: укажите SMERCH_API_KEY в .env.", show_alert=True)
         return
-
     if method == "crypto" and heleket is None:
         await callback.answer("Heleket не настроен: укажите HELEKET_MERCHANT_ID и HELEKET_API_KEY в .env.", show_alert=True)
         return
@@ -1096,6 +1098,39 @@ async def buy_plan(callback: CallbackQuery):
         await callback.message.edit_text(
             f"<b>{plan.title}</b>\nСумма: <b>{amount:.2f} ₽</b>\n\n"
             "Оплатите счёт через Heleket, затем нажмите «Проверить оплату».",
+            reply_markup=heleket_payment_keyboard(payment_url, public_id),
+        )
+        await callback.answer()
+        return
+
+    if method == "smerch":
+        try:
+            tx_uuid, payment_url = await smerch.create_payment(
+                amount,
+                settings.smerch_currency,
+                settings.smerch_payment_method,
+                public_id,
+                f"{settings.bot_name}: {plan.title}",
+                user_id=f"tg{callback.from_user.id}",
+                user_name=callback.from_user.full_name or "",
+            )
+        except Exception:
+            log.exception("create Smerch payment failed")
+            async with Session() as session:
+                order = (await session.execute(select(Order).where(Order.public_id == public_id))).scalar_one()
+                order.status = "error"
+                await session.commit()
+            await callback.answer("Не удалось создать платёж СБП", show_alert=True)
+            return
+
+        async with Session() as session:
+            order = (await session.execute(select(Order).where(Order.public_id == public_id))).scalar_one()
+            order.payment_id = f"smerch:{tx_uuid}"
+            await session.commit()
+
+        await callback.message.edit_text(
+            f"<b>{plan.title}</b>\nСумма: <b>{amount:.2f} ₽</b>\n\n"
+            "Оплатите через СБП, затем нажмите «Проверить оплату».",
             reply_markup=heleket_payment_keyboard(payment_url, public_id),
         )
         await callback.answer()
@@ -1798,6 +1833,58 @@ async def heleket_webhook(request: Request):
     return {"ok": True}
 
 
+
+@web.post("/payments/smerch")
+async def smerch_webhook(request: Request):
+    raw_body = await request.body()
+    if smerch is None or not settings.smerch_webhook_secret:
+        return {"ok": False}
+
+    version = request.headers.get("X-Webhook-Version", "")
+    webhook_id = request.headers.get("X-Webhook-Id", "")
+    timestamp = request.headers.get("X-Webhook-Timestamp", "")
+    provided_sig = request.headers.get("X-Webhook-Signature", "").lower()
+
+    body_hash = hashlib.sha256(raw_body).hexdigest()
+    canonical = "\n".join([version, webhook_id, timestamp, body_hash])
+    expected = hmac.new(
+        settings.smerch_webhook_secret.encode("utf-8"),
+        canonical.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not provided_sig or not hmac.compare_digest(provided_sig, expected):
+        log.warning("Smerch webhook signature mismatch")
+        return {"ok": False}
+
+    try:
+        payload = json.loads(raw_body)
+    except json.JSONDecodeError:
+        return {"ok": False}
+
+    if payload.get("event") != "transaction.status_updated":
+        return {"ok": True}
+
+    tx = payload.get("transaction") or {}
+    if tx.get("status") != "paid":
+        return {"ok": True}
+
+    tx_uuid = tx.get("uuid")
+    if not tx_uuid:
+        return {"ok": True}
+
+    async with Session() as session:
+        order = (await session.execute(
+            select(Order).where(Order.payment_id == f"smerch:{tx_uuid}")
+        )).scalar_one_or_none()
+    if order:
+        try:
+            if await process_payment(order):
+                await send_subscription(order.tg_id)
+        except Exception:
+            log.exception("Smerch webhook payment processing failed")
+    return {"ok": True}
+
 @web.get("/payment/return")
 async def payment_return(order: str):
     return {"ok": True, "message": "Оплата завершена. Вернитесь в Telegram и нажмите «Проверить оплату».", "order": order}
@@ -1892,6 +1979,8 @@ async def main():
         await yk.close()
         if heleket is not None:
             await heleket.close()
+        if smerch is not None:
+            await smerch.close()
         await bot.session.close()
 
 
