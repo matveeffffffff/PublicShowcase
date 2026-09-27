@@ -188,7 +188,7 @@ class SmerchClient:
 
         timestamp = str(int(time.time()))
         request_id = str(uuid.uuid4())
-        canonical = self._canonical(method, path, query, request_id, timestamp, body)
+        canonical = self._canonical(method, "/api/v1" + path, query, request_id, timestamp, body)
         signature = self._sign(canonical)
 
         headers = {

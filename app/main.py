@@ -160,7 +160,7 @@ def available_payment_methods() -> dict[str, str]:
     if settings.payment_stars_enabled:
         names["stars"] = "⭐ Telegram Stars"
     if settings.payment_crypto_enabled and heleket is not None:
-        names["crypto"] = "₿ Heleket"
+        names["crypto"] = "₿ Криптовалюта (Heleket)"
     if settings.payment_smerch_enabled:
         names["smerch"] = "💠 СБП smerch.io"
     return names
@@ -218,10 +218,10 @@ def payment_keyboard(url: str, public_id: str) -> InlineKeyboardMarkup:
     )
 
 
-def heleket_payment_keyboard(url: str, public_id: str) -> InlineKeyboardMarkup:
+def heleket_payment_keyboard(url: str, public_id: str, label: str = "₿ Криптовалюта (Heleket)") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="₿ Оплатить через Heleket", url=url)],
+            [InlineKeyboardButton(text=label, url=url)],
             [InlineKeyboardButton(text="✅ Проверить оплату", callback_data=f"check:{public_id}")],
             [InlineKeyboardButton(text="❌ Отмена", callback_data=f"cancel:{public_id}")],
         ]
@@ -404,7 +404,7 @@ async def user_is_blocked(tg_id: int) -> bool:
 
 async def ensure_referral_code(tg_id: int) -> str:
     async with Session() as session:
-        user = (await session.execute(select(User).where(User.tg_id == tg_id))).scalar_one()
+        user = await get_or_create_user(session, tg_id, None, None)
         if not user.referral_code:
             user.referral_code = f"u{tg_id}"
             await session.commit()
@@ -558,7 +558,7 @@ async def link_existing_subscription(message: Message, state: FSMContext):
         )
         return
     async with Session() as session:
-        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one()
+        user = await get_or_create_user(session, message.from_user.id, message.from_user.username, message.from_user.first_name)
         user.xui_email = email
         user.sub_id = sub_id or user.sub_id
         await session.commit()
@@ -598,7 +598,7 @@ async def set_promo(message: Message, command: CommandObject):
         if not promo or (promo.max_uses and promo.uses >= promo.max_uses):
             await message.answer("Промокод недействителен или закончился.")
             return
-        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one()
+        user = await get_or_create_user(session, message.from_user.id, message.from_user.username, message.from_user.first_name)
         user.promo_code = code
         await session.commit()
     await message.answer(f"Промокод {code} применён: скидка {promo.discount_percent}%.")
@@ -607,7 +607,7 @@ async def set_promo(message: Message, command: CommandObject):
 @router.message(Command("promo_clear"))
 async def clear_promo(message: Message):
     async with Session() as session:
-        user = (await session.execute(select(User).where(User.tg_id == message.from_user.id))).scalar_one()
+        user = await get_or_create_user(session, message.from_user.id, message.from_user.username, message.from_user.first_name)
         user.promo_code = None
         await session.commit()
     await message.answer("Промокод снят. Следующий заказ будет без скидки.")
@@ -1002,7 +1002,7 @@ async def buy_plan(callback: CallbackQuery):
             Order.tg_id == callback.from_user.id,
             Order.status.in_({"pending", "processing"}),
         ))
-        user = (await session.execute(select(User).where(User.tg_id == callback.from_user.id))).scalar_one()
+        user = await get_or_create_user(session, callback.from_user.id, callback.from_user.username, callback.from_user.first_name)
         promo = None
         if user.promo_code:
             promo = (await session.execute(select(PromoCode).where(
@@ -1131,7 +1131,7 @@ async def buy_plan(callback: CallbackQuery):
         await callback.message.edit_text(
             f"<b>{plan.title}</b>\nСумма: <b>{amount:.2f} ₽</b>\n\n"
             "Оплатите через СБП, затем нажмите «Проверить оплату».",
-            reply_markup=heleket_payment_keyboard(payment_url, public_id),
+            reply_markup=heleket_payment_keyboard(payment_url, public_id, "💠 Оплатить через СБП (Smerch)"),
         )
         await callback.answer()
         return
@@ -1366,6 +1366,28 @@ async def process_payment(order: Order) -> bool:
             invoice.get("payment_status") or invoice.get("status"),
         )
         if (invoice.get("payment_status") or invoice.get("status")) not in {"paid", "paid_over"}:
+            return False
+        await activate_order(order)
+        return True
+
+    if order.payment_id.startswith("smerch:"):
+        if smerch is None:
+            return False
+        tx_uuid = order.payment_id.split(":", 1)[1]
+        try:
+            tx_data = await smerch.get_transaction(tx_uuid)
+        except Exception:
+            log.exception("Smerch get_transaction failed")
+            return False
+        tx = tx_data.get("transaction") if isinstance(tx_data.get("transaction"), dict) else tx_data
+        status = tx.get("status")
+        log.info(
+            "Smerch payment status order=%s tx=%s status=%s",
+            order.public_id,
+            tx_uuid,
+            status,
+        )
+        if status != "paid":
             return False
         await activate_order(order)
         return True

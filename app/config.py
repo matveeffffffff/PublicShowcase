@@ -97,7 +97,7 @@ class Settings:
     payment_smerch_enabled: bool
     smerch_api_url: str
     smerch_api_key: str
-    smerch_api_key: str
+    smerch_webhook_secret: str
     smerch_webhook_url: str
     smerch_payment_method: str
     smerch_currency: str
