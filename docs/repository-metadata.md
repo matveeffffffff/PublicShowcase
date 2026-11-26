@@ -1,6 +1,6 @@
 # Metadata для GitHub
 
-Эти значения подготовлены для **Settings → General** репозитория `matveeffffffff/PublicShowcase`.
+Эти значения подготовлены для **Settings → General** репозитория `matveeffffffff/matvpnbot`.
 
 ## Description
 
