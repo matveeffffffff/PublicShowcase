@@ -106,10 +106,55 @@ class XUIClient:
         return data.get("obj")
 
     async def update_client(self, email: str, client: dict) -> dict:
+        """Обновляет клиента, подтягивая текущее состояние.
+
+        Передаёт в API полный объект (иначе GORM обнуляет незаданные поля:
+        enable, expiryTime, subId, tgId, limitHwid и т.д.).
+        """
+        current = await self.get_client(email)
+        if not current:
+            raise XUIError(f"client not found: {email}")
+
+        uuid_val = current.get("uuid") or current.get("id") or ""
+
+        merged = {
+            "email": current.get("email") or email,
+            "id": uuid_val,
+            "uuid": uuid_val,
+            "subId": current.get("subId") or "",
+            "auth": current.get("auth") or "",
+            "comment": current.get("comment") or "",
+            "enable": bool(current.get("enable", True)),
+            "expiryTime": int(current.get("expiryTime") or 0),
+            "flow": current.get("flow") or "",
+            "group": current.get("group") or "",
+            "limitHwid": int(current.get("limitHwid") or 0),
+            "limitIp": int(current.get("limitIp") or 0),
+            "password": current.get("password") or "",
+            "reset": int(current.get("reset") or 0),
+            "resetDay": int(current.get("resetDay") or 0),
+            "resetMax": int(current.get("resetMax") or 0),
+            "security": current.get("security") or "auto",
+            "tgId": int(current.get("tgId") or 0),
+            "totalGB": int(current.get("totalGB") or 0),
+            "trafficReset": current.get("trafficReset") or "never",
+            "trafficResetDay": int(current.get("trafficResetDay") or 1),
+        }
+
+        # Поля, которые разрешено менять вызывающему коду
+        mutable = (
+            "enable", "expiryTime", "limitHwid", "limitIp", "totalGB",
+            "comment", "tgId", "subId", "flow", "group",
+            "reset", "resetDay", "resetMax", "trafficReset", "trafficResetDay",
+        )
+        for k in mutable:
+            if k in client and client[k] is not None:
+                merged[k] = client[k]
+
         data = await self._request(
             "POST",
             f"/panel/api/clients/update/{quote(email, safe='')}",
-            json=client,
+            json=merged,
         )
         return data.get("obj")
 

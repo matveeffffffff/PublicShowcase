@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import DateTime, Numeric, String, BigInteger, Text, Integer, Boolean, inspect, select
+from sqlalchemy import DateTime, Numeric, String, BigInteger, Text, Integer, Boolean, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -72,6 +72,19 @@ class PromoCode(Base):
     uses: Mapped[int] = mapped_column(Integer, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
+class Activation(Base):
+    __tablename__ = "activations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    order_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    days: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32), default="ggsel")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    used_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="available", nullable=False)
 
 async def create_or_reactivate_promo(
     session: AsyncSession,
@@ -132,6 +145,15 @@ def _add_legacy_columns(conn) -> None:
         if name not in user_columns:
             conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {definition}")
 
+    activation_columns = {column["name"] for column in inspect(conn).get_columns("activations")}
+    if "status" not in activation_columns:
+        conn.exec_driver_sql(
+            "ALTER TABLE activations ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'available'"
+        )
+        conn.exec_driver_sql(
+            "UPDATE activations SET status = 'activated' WHERE used_by IS NOT NULL"
+        )
+
 
 async def get_or_create_user(session: AsyncSession, tg_id: int, username: str | None, first_name: str | None) -> User:
     user = (await session.execute(select(User).where(User.tg_id == tg_id))).scalar_one_or_none()
@@ -144,3 +166,73 @@ async def get_or_create_user(session: AsyncSession, tg_id: int, username: str | 
     await session.commit()
     await session.refresh(user)
     return user
+
+
+
+async def get_activation_by_order(session: AsyncSession, order_id: str) -> Activation | None:
+    return (
+        await session.execute(select(Activation).where(Activation.order_id == order_id))
+    ).scalar_one_or_none()
+
+
+async def get_activation_by_code(session: AsyncSession, code: str) -> Activation | None:
+    return (
+        await session.execute(select(Activation).where(Activation.code == code))
+    ).scalar_one_or_none()
+
+
+async def create_activation(
+    session: AsyncSession, code: str, order_id: str, days: int, source: str = "ggsel"
+) -> Activation:
+    act = Activation(code=code, order_id=order_id, days=days, source=source, status="available")
+    session.add(act)
+    await session.commit()
+    await session.refresh(act)
+    return act
+
+
+async def claim_activation(session: AsyncSession, code: str, tg_id: int) -> Activation | None:
+    result = await session.execute(
+        update(Activation)
+        .where(
+            Activation.code == code,
+            Activation.status == "available",
+            Activation.used_by.is_(None),
+        )
+        .values(
+            used_by=tg_id,
+            used_at=datetime.now(timezone.utc),
+            status="activating",
+        )
+        .returning(Activation)
+    )
+    activation = result.scalar_one_or_none()
+    await session.commit()
+    return activation
+
+
+async def complete_activation(session: AsyncSession, code: str, tg_id: int) -> bool:
+    result = await session.execute(
+        update(Activation)
+        .where(
+            Activation.code == code,
+            Activation.used_by == tg_id,
+            Activation.status == "activating",
+        )
+        .values(status="activated")
+    )
+    await session.commit()
+    return result.rowcount == 1
+
+
+async def fail_activation(session: AsyncSession, code: str, tg_id: int) -> None:
+    await session.execute(
+        update(Activation)
+        .where(
+            Activation.code == code,
+            Activation.used_by == tg_id,
+            Activation.status == "activating",
+        )
+        .values(status="failed")
+    )
+    await session.commit()

@@ -1,0 +1,9 @@
+.env
+.env.*
+.git/
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+*.tar.gz
+*.bak*

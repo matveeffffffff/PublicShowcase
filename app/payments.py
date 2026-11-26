@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import hmac
 import time
 import uuid
@@ -10,6 +11,7 @@ from decimal import Decimal
 
 import httpx
 
+log = logging.getLogger(__name__)
 
 class YooKassaError(RuntimeError):
     pass
@@ -17,6 +19,88 @@ class YooKassaError(RuntimeError):
 
 class HeleketError(RuntimeError):
     pass
+
+
+class DigisellerError(RuntimeError):
+    pass
+
+
+class DigisellerClient:
+    """Verifies a Digiseller invoice using the seller's API credentials."""
+
+    URL = "https://api.digiseller.com/api"
+
+    def __init__(self, seller_id: int, api_key: str):
+        if seller_id <= 0 or not api_key:
+            raise DigisellerError("Digiseller verification is not configured")
+        self.seller_id = seller_id
+        self.api_key = api_key
+        self.client = httpx.AsyncClient(
+            base_url=self.URL,
+            timeout=httpx.Timeout(10.0),
+            headers={"Accept": "application/json"},
+        )
+
+    async def close(self):
+        await self.client.aclose()
+
+    async def get_paid_purchase(self, invoice_id: int) -> dict:
+        if invoice_id <= 0:
+            raise DigisellerError("Invalid invoice ID")
+
+        timestamp = str(int(time.time()))
+        signature = hashlib.sha256(
+            f"{self.api_key}{timestamp}".encode("utf-8")
+        ).hexdigest()
+        try:
+            login_response = await self.client.post(
+                "/apilogin",
+                json={
+                    "seller_id": self.seller_id,
+                    "timestamp": int(timestamp),
+                    "sign": signature,
+                },
+            )
+            login_response.raise_for_status()
+            login = login_response.json()
+            if not isinstance(login, dict):
+                raise DigisellerError("Digiseller authentication failed")
+            if (
+                str(login.get("retval")) != "0"
+                or int(login.get("seller_id") or 0) != self.seller_id
+                or not login.get("token")
+            ):
+                raise DigisellerError("Digiseller authentication failed")
+
+            purchase_response = await self.client.get(
+                f"/purchase/info/{invoice_id}",
+                params={"token": login["token"]},
+            )
+            purchase_response.raise_for_status()
+            purchase = purchase_response.json()
+        except DigisellerError:
+            raise
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise DigisellerError("Digiseller verification request failed") from exc
+
+        if not isinstance(purchase, dict):
+            raise DigisellerError("Digiseller returned an invalid purchase response")
+        content = purchase.get("content")
+        try:
+            invoice_state = int(content.get("invoice_state") or 0) if isinstance(content, dict) else 0
+        except (TypeError, ValueError):
+            invoice_state = 0
+        if (
+            str(purchase.get("retval")) != "0"
+            or not isinstance(content, dict)
+            or invoice_state != 3
+        ):
+            raise DigisellerError("Digiseller invoice is not paid")
+        try:
+            item_id = int(content["item_id"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise DigisellerError("Digiseller invoice has no valid product ID") from exc
+        return {"invoice_id": invoice_id, "product_id": item_id}
 
 
 class HeleketClient:
@@ -42,10 +126,10 @@ class HeleketClient:
             headers={"sign": signature},
         )
         if response.status_code >= 400:
-            raise HeleketError(response.text[:500])
+            raise HeleketError(f"Heleket HTTP {response.status_code}")
         data = response.json()
         if data.get("state") != 0:
-            raise HeleketError(str(data.get("message") or data.get("errors") or data)[:500])
+            raise HeleketError("Heleket returned an unsuccessful status")
         return data.get("result") or {}
 
     async def create_invoice(
@@ -132,7 +216,7 @@ class YooKassaClient:
         }
         r = await self.client.post("/payments", json=payload, headers={"Idempotence-Key": order_key})
         if r.status_code >= 400:
-            raise YooKassaError(r.text[:500])
+            raise YooKassaError(f"YooKassa HTTP {r.status_code}")
         
         data = r.json()
         payment_id = data.get("id")
@@ -146,7 +230,7 @@ class YooKassaClient:
     async def get_payment(self, payment_id: str) -> dict:
         r = await self.client.get(f"/payments/{payment_id}")
         if r.status_code >= 400:
-            raise YooKassaError(r.text[:500])
+            raise YooKassaError(f"YooKassa HTTP {r.status_code}")
         return r.json()
 
 
@@ -204,7 +288,7 @@ class SmerchClient:
             method, url, content=body if body else None, headers=headers,
         )
         if response.status_code >= 400:
-            raise SmerchError(f"{response.status_code}: {response.text[:500]}")
+            raise SmerchError(f"Smerch HTTP {response.status_code}")
         return response.json()
 
     async def create_payment(
@@ -242,8 +326,12 @@ class SmerchClient:
             or tx.get("payment_url")
             or (data.get("data") or {}).get("payment_url")
         )
+        response_status = str(tx.get("status") or data.get("status") or "").lower()
+        if response_status not in {"created", "pending", "processing", "paid", "failed", "cancelled"}:
+            response_status = "unknown"
+        log.info("Smerch payment response received: status=%s", response_status)
         if not tx_uuid or not payment_url:
-            raise SmerchError(f"Smerch response has no uuid or payment_url: {str(data)[:300]}")
+            raise SmerchError("Smerch response is missing a transaction ID or payment URL")
         return str(tx_uuid), str(payment_url)
 
     async def get_transaction(self, tx_uuid: str) -> dict:

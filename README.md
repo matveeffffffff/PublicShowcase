@@ -69,7 +69,7 @@ QR-матрица сохраняется без скругления, ручно
 1. Создайте Telegram-бота через BotFather и заполните `BOT_TOKEN`.
 2. В 3x-ui → Settings → Security создайте API token и поместите его в `XUI_API_TOKEN`.
 3. Создайте магазин в ЮKassa, получите `shopId` и secret key.
-4. Скопируйте `.env.example` в `.env` и заполните значения.
+4. Скопируйте `example.env` в `.env` и заполните значения. Для Docker Compose убедитесь, что `DATABASE_URL` использует hostname `db`, а `POSTGRES_DB`, `POSTGRES_USER` и `POSTGRES_PASSWORD` совпадают с настройками контейнера PostgreSQL.
 5. Для YooKassa webhook нужен публичный HTTPS URL:
 
    `https://YOUR_DOMAIN/payments/yookassa`
@@ -84,7 +84,11 @@ QR-матрица сохраняется без скругления, ручно
 
    Если запускаете из обычного PowerShell, активируйте окружение вручную: `& ".\.venv\Scripts\Activate.ps1"`.
 
-7. Проксируйте `:8080` через Caddy/Nginx. Бот сам использует long polling Telegram, а HTTP нужен для webhook ЮKassa.
+7. Порт приложения опубликован только на `127.0.0.1:8080`; проксируйте его через Caddy/Nginx по HTTPS. Бот сам использует long polling Telegram, а HTTP нужен для webhook ЮKassa.
+
+### GGSel и Digiseller
+
+Оба callback endpoint требуют `X-API-Key` (допускается также `Authorization: Bearer ...`). Ключ можно передать в POST body как `api_key`, но не добавляйте его в URL. Для каждого провайдера задайте свой `*_API_KEY`, `*_ENABLED=true` и `*_PRODUCT_DAYS` в формате `product_id:days` через запятую, например `123456:30,123457:90`. Срок из callback игнорируется; незаданный product ID отклоняется. Для Digiseller дополнительно задайте `DIGISELLER_SELLER_ID`: бот проверит оплату и соответствие товара через API Digiseller перед выдачей кода.
 
 ## Платёжные ключи в `.env`
 

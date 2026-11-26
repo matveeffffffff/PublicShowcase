@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import hashlib
 import hmac
 import html
@@ -19,6 +20,8 @@ from pathlib import Path
 site.addsitedir(str(Path(__file__).resolve().parent.parent / ".venv" / "Lib" / "site-packages"))
 
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram import BaseMiddleware
+from typing import Any, Awaitable, Callable
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart, CommandObject
@@ -38,7 +41,9 @@ from aiogram.types import (
     PreCheckoutQuery,
     ReplyKeyboardMarkup,
 )
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import PlainTextResponse, JSONResponse
+from starlette.formparsers import MultiPartException
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -51,10 +56,23 @@ from .db import (
     ReminderLog,
     SupportMessage,
     TrialClaim,
+    Activation,
     get_or_create_user,
     create_or_reactivate_promo,
+    get_activation_by_order,
+    get_activation_by_code,
+    create_activation,
+    claim_activation,
+    complete_activation,
+    fail_activation,
 )
-from .payments import HeleketClient, SmerchClient, YooKassaClient
+from .payments import (
+    DigisellerClient,
+    DigisellerError,
+    HeleketClient,
+    SmerchClient,
+    YooKassaClient,
+)
 from .qr_generator import generate_qr_png
 from .xui import XUIClient, ms
 
@@ -102,6 +120,7 @@ USER_COMMANDS = [
     BotCommand(command="referral", description="Получить реферальную ссылку"),
     BotCommand(command="promo", description="Применить промокод: /promo КОД"),
     BotCommand(command="promo_clear", description="Снять применённый промокод"),
+    BotCommand(command="activate", description="Активировать код GGSel"),
 ]
 
 ADMIN_COMMANDS = [
@@ -195,6 +214,31 @@ def test_plans_keyboard() -> InlineKeyboardMarkup:
             for p in settings.test_plans
         ]
     )
+
+def admin_main_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📊 Статистика", callback_data="adm2:stats")],
+        [InlineKeyboardButton(text="🔑 Коды для GGSel", callback_data="adm2:gen_codes")],
+        [InlineKeyboardButton(text="🔗 Ссылки для Plati", callback_data="adm2:gen_keys")],
+        [InlineKeyboardButton(text="📋 Остатки пулов", callback_data="adm2:pools")],
+        [InlineKeyboardButton(text="📣 Команды (рассылка/блокировка)", callback_data="admin:help")],
+        [InlineKeyboardButton(text="✖ Закрыть", callback_data="adm2:close")],
+    ])
+
+
+def admin_days_kb(action: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="30д", callback_data=f"adm2:{action}:30"),
+            InlineKeyboardButton(text="60д", callback_data=f"adm2:{action}:60"),
+        ],
+        [
+            InlineKeyboardButton(text="90д", callback_data=f"adm2:{action}:90"),
+            InlineKeyboardButton(text="180д", callback_data=f"adm2:{action}:180"),
+        ],
+        [InlineKeyboardButton(text="⬅ Назад", callback_data="adm2:menu")],
+    ])
+
 
 
 def existing_subscription_keyboard() -> InlineKeyboardMarkup:
@@ -495,6 +539,103 @@ async def start(message: Message, command: CommandObject = None):
     if referral_applied:
         await message.answer("✅ Реферальная ссылка применена. Добро пожаловать!")
 
+@router.message(Command("activate"))
+async def cmd_activate(message: Message):
+    await message.answer(
+        "🔑 <b>Активация подписки</b>\n\n"
+        "Отправьте код активации, который вы получили после оплаты на GGSel.\n"
+        "Формат: <code>XYZ-XXXXXXXX</code>"
+    )
+MENU_BUTTONS = {
+    "🛒 Оплатить подписку",
+    "Trial подписка 🎁",
+    "👤 Моя подписка",
+    "💬 Поддержка",
+    "ℹ️ Информация",
+    "📡 Telegram-прокси",
+}
+
+
+class MenuResetMiddleware(BaseMiddleware):
+    """Если юзер жмёт команду или кнопку меню — сбросить FSM."""
+
+    async def __call__(
+        self,
+        handler: Callable[[Any, dict], Awaitable[Any]],
+        event: Any,
+        data: dict,
+    ) -> Any:
+        from aiogram.types import Message
+        from aiogram.fsm.context import FSMContext
+
+        if isinstance(event, Message) and event.text:
+            text = event.text.strip()
+            if text.startswith("/") or text in MENU_BUTTONS:
+                state: FSMContext | None = data.get("state")
+                if state is not None:
+                    current = await state.get_state()
+                    if current is not None:
+                        await state.clear()
+        return await handler(event, data)
+
+
+@router.message(F.text.regexp(r"^XYZ-[A-F0-9]{8}$"))
+async def process_activation_code(message: Message):
+    """Ловим код активации в любом тексте — без FSM."""
+    code = (message.text or "").strip().upper()
+
+    async with Session() as session:
+        act = await get_activation_by_code(session, code)
+        if act is None:
+            await message.answer("❌ Код не найден. Проверьте написание.")
+            return
+        if act.used_by is not None and act.used_by != message.from_user.id:
+            await message.answer("❌ Этот код уже активирован другим пользователем.")
+            return
+        if act.status == "activated" and act.used_by == message.from_user.id:
+            await message.answer("❌ Этот код уже активирован вами.")
+            return
+        if act.status == "failed":
+            await message.answer("⚠️ Активация кода требует проверки поддержки.")
+            return
+        days = act.days
+
+    plan = next((p for p in settings.plans if p.days == days), None)
+    if plan is None:
+        await message.answer(
+            f"❌ Не найден тариф на {days} дн. Напишите в поддержку."
+        )
+        return
+
+    async with Session() as session:
+        act = await claim_activation(session, code, message.from_user.id)
+    if act is None:
+        await message.answer("⚠️ Код уже используется или активируется. Если это ошибка, обратитесь в поддержку.")
+        return
+
+    await message.answer("⏳ Создаю подписку, подождите...")
+
+    try:
+        await activate_plan(message.from_user.id, plan, mode="new")
+    except Exception as exc:
+        async with Session() as session:
+            await fail_activation(session, code, message.from_user.id)
+        log.error("activation plan failed: %s", type(exc).__name__)
+        await message.answer(
+            "⚠️ Не удалось создать подписку. Код сохранён для проверки.\n"
+            "Напишите в поддержку."
+        )
+        return
+
+    async with Session() as session:
+        completed = await complete_activation(session, code, message.from_user.id)
+    if not completed:
+        log.error("activation state could not be completed after plan creation")
+        await message.answer("Подписка создана, но код требует проверки. Напишите в поддержку.")
+        return
+
+    await message.answer("✅ Подписка активирована! Отправляю данные подключения...")
+    await send_subscription(message.from_user.id)
 
 @router.callback_query(F.data == "existing_subscription")
 async def existing_subscription_prompt(callback: CallbackQuery, state: FSMContext):
@@ -629,10 +770,215 @@ async def admin_stats(message: Message):
 async def admin_menu(message: Message):
     if message.from_user.id not in settings.admin_ids:
         return
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📣 Команды рассылки и блокировки", callback_data="admin:help")],
-    ])
-    await message.answer("Админ-панель", reply_markup=keyboard)
+    await message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_main_kb())
+
+@router.callback_query(F.data == "adm2:menu")
+async def cb_adm2_menu(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        await call.answer("Нет доступа", show_alert=True)
+        return
+    try:
+        await call.message.edit_text("🛠 <b>Админ-панель</b>", reply_markup=admin_main_kb())
+    except Exception:
+        await call.message.answer("🛠 <b>Админ-панель</b>", reply_markup=admin_main_kb())
+    await call.answer()
+
+
+@router.callback_query(F.data == "adm2:close")
+async def cb_adm2_close(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    try:
+        await call.message.delete()
+    except Exception:
+        pass
+    await call.answer()
+
+
+@router.callback_query(F.data == "adm2:stats")
+async def cb_adm2_stats(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    async with Session() as session:
+        users_count = (await session.execute(
+            select(func.count()).select_from(User)
+        )).scalar() or 0
+        total_codes = (await session.execute(
+            select(func.count()).select_from(Activation)
+        )).scalar() or 0
+        used_codes = (await session.execute(
+            select(func.count()).select_from(Activation).where(Activation.used_by.isnot(None))
+        )).scalar() or 0
+
+    text = (
+        "📊 <b>Статистика</b>\n\n"
+        f"👥 Пользователей: <b>{users_count}</b>\n"
+        f"🔑 Всего кодов: <b>{total_codes}</b>\n"
+        f"✅ Активировано: <b>{used_codes}</b>\n"
+        f"🆓 Свободно: <b>{total_codes - used_codes}</b>"
+    )
+    await call.message.edit_text(
+        text,
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⬅ Назад", callback_data="adm2:menu")]
+        ]),
+    )
+    await call.answer()
+
+
+@router.callback_query(F.data == "adm2:pools")
+async def cb_adm2_pools(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    async with Session() as session:
+        rows = (await session.execute(
+            select(
+                Activation.source,
+                Activation.days,
+                func.count().label("total"),
+                func.count().filter(Activation.used_by.is_(None)).label("free"),
+            ).group_by(Activation.source, Activation.days).order_by(Activation.days)
+        )).all()
+
+    lines = ["📋 <b>Остатки пулов</b>\n"]
+    if not rows:
+        lines.append("<i>Пулов нет</i>")
+    for source, days, total, free in rows:
+        lines.append(f"<b>{source}</b> · {days}д — свободно: <b>{free}</b> / {total}")
+
+    await call.message.edit_text(
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⬅ Назад", callback_data="adm2:menu")]
+        ]),
+    )
+    await call.answer()
+
+
+@router.callback_query(F.data == "adm2:gen_codes")
+async def cb_adm2_gen_codes(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    await call.message.edit_text(
+        "🔑 <b>Генерация кодов для GGSel</b>\n\nВыбери срок:",
+        reply_markup=admin_days_kb("genc"),
+    )
+    await call.answer()
+
+
+@router.callback_query(F.data == "adm2:gen_keys")
+async def cb_adm2_gen_keys(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    await call.message.edit_text(
+        "🔗 <b>Генерация ссылок для Plati</b>\n\nВыбери срок:",
+        reply_markup=admin_days_kb("genk"),
+    )
+    await call.answer()
+
+
+@router.callback_query(F.data.startswith("adm2:genc:"))
+async def cb_adm2_genc(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    days = int(call.data.split(":")[2])
+    await call.answer(f"Генерирую 50 кодов на {days}д...")
+
+    codes = []
+    async with Session() as session:
+        for _ in range(50):
+            for _ in range(20):
+                code = "XYZ-" + secrets.token_hex(4).upper()
+                row = await session.execute(select(Activation).where(Activation.code == code))
+                if row.scalar_one_or_none() is None and code not in codes:
+                    codes.append(code)
+                    break
+        for code in codes:
+            session.add(Activation(
+                code=code,
+                order_id=f"pool:ggsel:{days}:{code}",
+                days=days,
+                source="ggsel_pool",
+            ))
+        await session.commit()
+
+    text = "\n".join(codes)
+    buf = io.BytesIO(text.encode("utf-8"))
+    await call.message.answer_document(
+        BufferedInputFile(buf.read(), filename=f"codes_{days}d.txt"),
+        caption=f"🔑 {len(codes)} кодов на {days} дней\nЗагрузи в GGSel → Содержимое",
+    )
+    await call.message.answer(
+        "Готово. В меню:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⬅ В меню", callback_data="adm2:menu")]
+        ]),
+    )
+
+
+@router.callback_query(F.data.startswith("adm2:genk:"))
+async def cb_adm2_genk(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        return
+    days = int(call.data.split(":")[2])
+    await call.answer(f"Генерирую 20 ссылок на {days}д...")
+    await call.message.answer("⏳ Генерирую ссылки через 3x-ui... 30–60 секунд.")
+
+    xui = XUIClient(
+        settings.xui_base_url,
+        settings.xui_api_token,
+        settings.xui_sub_uri,
+    )
+
+    try:
+        target_ids = await xui.active_target_inbound_ids(
+            settings.target_inbound_ids,
+            settings.target_protocols,
+            settings.auto_attach_all_enabled,
+        )
+        urls = []
+        now = datetime.now(timezone.utc)
+        for i in range(20):
+            email = f"ready-{days}d-{secrets.token_hex(6)}"
+            expiry_ms = int((now + timedelta(days=days)).timestamp() * 1000)
+            client = {
+                "email": email,
+                "totalGB": 0,
+                "expiryTime": expiry_ms,
+                "tgId": 0,
+                "limitHwid": 3,
+                "limitIp": 0,
+                "enable": True,
+                "comment": f"ready {days}d",
+            }
+            await xui.create_client(client, target_ids)
+            created = await xui.get_client(email)
+            if not created:
+                continue
+            data = created.get("client") or created
+            sub_id = data.get("subId")
+            if not sub_id:
+                continue
+            url = await xui.subscription_url(sub_id)
+            if not url:
+                base = settings.xui_sub_uri.rstrip("/")
+                url = f"{base}/{sub_id}"
+            urls.append(url)
+    finally:
+        await xui.close()
+
+    text = "\n".join(urls)
+    buf = io.BytesIO(text.encode("utf-8"))
+    await call.message.answer_document(
+        BufferedInputFile(buf.read(), filename=f"ready_{days}d.txt"),
+        caption=f"🔗 {len(urls)} ссылок на {days} дней\nЗагрузи в Digiseller → Содержимое",
+    )
+    await call.message.answer(
+        "Готово.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⬅ В меню", callback_data="adm2:menu")]
+        ]),
+    )
 
 
 @router.callback_query(F.data == "admin:help")
@@ -1249,7 +1595,8 @@ async def activate_plan(tg_id: int, plan: Plan, mode: str = "new", subscription_
                 new_expiry = now + timedelta(days=plan.days)
             client["expiryTime"] = int(new_expiry.timestamp() * 1000)
             client["totalGB"] = plan.traffic_gb * 1024**3 if plan.traffic_gb > 0 else 0
-            client["limitIp"] = plan.hwid_limit
+            client["limitHwid"] = plan.hwid_limit
+            client["limitIp"] = 0
             client["enable"] = True
             client.setdefault("tgId", user.tg_id)
             await xui.update_client(xui_email, client)
@@ -1282,7 +1629,8 @@ async def activate_plan(tg_id: int, plan: Plan, mode: str = "new", subscription_
                 "totalGB": plan.traffic_gb * 1024**3 if plan.traffic_gb > 0 else 0,
                 "expiryTime": int((now + timedelta(days=plan.days)).timestamp() * 1000),
                 "tgId": user.tg_id,
-                "limitIp": plan.hwid_limit,
+                "limitHwid": plan.hwid_limit,
+                "limitIp": 0,
                 "enable": True,
                 "comment": f"Telegram {user.tg_id}",
             }
@@ -1907,6 +2255,154 @@ async def smerch_webhook(request: Request):
             log.exception("Smerch webhook payment processing failed")
     return {"ok": True}
 
+
+
+async def _delivery_payload(request: Request) -> dict | None:
+    data: dict = {}
+    if request.method == "POST":
+        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if content_type == "application/json":
+            try:
+                body = await request.json()
+            except ValueError:
+                return None
+            if not isinstance(body, dict):
+                return None
+            data.update(body)
+        elif content_type in {"application/x-www-form-urlencoded", "multipart/form-data"}:
+            try:
+                form = await request.form()
+            except (HTTPException, MultiPartException, ValueError, AssertionError) as exc:
+                log.warning("delivery form parse failed: %s", type(exc).__name__)
+                return None
+            data.update(dict(form))
+    for key, value in request.query_params.items():
+        if key.lower() == "api_key":
+            continue
+        data.setdefault(key, value)
+    return data
+
+
+def _delivery_key_matches(request: Request, data: dict, expected: str) -> bool:
+    supplied = request.headers.get("X-API-Key", "")
+    authorization = request.headers.get("Authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    if not supplied:
+        supplied = str(data.get("api_key") or "")
+    return bool(expected and supplied) and hmac.compare_digest(
+        supplied.encode("utf-8"), expected.encode("utf-8")
+    )
+
+
+async def _deliver_activation(request: Request, provider: str) -> JSONResponse:
+    if provider == "ggsel":
+        enabled = settings.ggsel_enabled
+        api_key = settings.ggsel_api_key
+        product_days = settings.ggsel_product_days
+    else:
+        enabled = settings.digiseller_enabled
+        api_key = settings.digiseller_api_key
+        product_days = settings.digiseller_product_days
+
+    if not enabled:
+        return JSONResponse({"id": "", "inv": 0, "error": "disabled"}, status_code=503)
+    if not api_key or (provider == "digiseller" and settings.digiseller_seller_id <= 0):
+        return JSONResponse({"id": "", "inv": 0, "error": "provider not configured"}, status_code=503)
+    if not product_days:
+        return JSONResponse({"id": "", "inv": 0, "error": "products not configured"}, status_code=503)
+
+    data = await _delivery_payload(request)
+    if data is None:
+        return JSONResponse({"id": "", "inv": 0, "error": "invalid request body"}, status_code=400)
+    if not _delivery_key_matches(request, data, api_key):
+        log.warning("%s delivery authorization failed", provider)
+        return JSONResponse({"id": "", "inv": 0, "error": "unauthorized"}, status_code=401)
+
+    product_raw = data.get("id") or data.get("product_id")
+    invoice_raw = data.get("inv") or data.get("invoice_id")
+    if isinstance(product_raw, bool) or isinstance(invoice_raw, bool):
+        return JSONResponse({"id": "", "inv": 0, "error": "invalid product or invoice ID"}, status_code=400)
+    try:
+        product_id = int(str(product_raw).strip())
+        invoice_id = int(str(invoice_raw).strip())
+    except (TypeError, ValueError):
+        return JSONResponse({"id": "", "inv": 0, "error": "invalid product or invoice ID"}, status_code=400)
+    if product_id <= 0 or invoice_id <= 0:
+        return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "invalid product or invoice ID"}, status_code=400)
+
+    days = product_days.get(product_id)
+    if days is None:
+        log.warning("%s delivery rejected unknown product_id=%s", provider, product_id)
+        return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "unknown product"}, status_code=400)
+
+    if provider == "digiseller":
+        verifier = DigisellerClient(settings.digiseller_seller_id, api_key)
+        try:
+            purchase = await verifier.get_paid_purchase(invoice_id)
+        except DigisellerError:
+            log.warning("Digiseller purchase verification failed (invoice=%s)", invoice_id)
+            return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "purchase verification failed"}, status_code=403)
+        finally:
+            await verifier.close()
+        if purchase["product_id"] != product_id:
+            log.warning("Digiseller invoice product mismatch (invoice=%s)", invoice_id)
+            return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "product mismatch"}, status_code=400)
+
+    order_id = f"{provider}:{invoice_id}"
+    code = None
+    try:
+        async with Session() as session:
+            existing = await get_activation_by_order(session, order_id)
+            if existing is None and provider == "digiseller":
+                legacy = await get_activation_by_order(session, f"dg:{invoice_id}")
+                if legacy is not None and legacy.source == "digiseller" and legacy.days == days:
+                    existing = legacy
+
+            if existing is not None:
+                if existing.days != days or existing.source != provider:
+                    return JSONResponse({
+                        "id": str(product_id), "inv": invoice_id, "error": "order configuration mismatch"
+                    }, status_code=409)
+                code = existing.code
+            else:
+                for _ in range(10):
+                    candidate = "XYZ-" + secrets.token_hex(4).upper()
+                    if await get_activation_by_code(session, candidate) is None:
+                        code = candidate
+                        break
+                if code is None:
+                    return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "code generation failed"}, status_code=503)
+                await create_activation(session, code, order_id, days, source=provider)
+    except IntegrityError:
+        log.warning("%s activation order insert conflicted (invoice=%s)", provider, invoice_id)
+        async with Session() as session:
+            existing = await get_activation_by_order(session, order_id)
+            if existing is None or existing.days != days or existing.source != provider:
+                return JSONResponse({"id": str(product_id), "inv": invoice_id, "error": "order processing conflict"}, status_code=409)
+            code = existing.code
+
+    log.info("%s delivery processed (invoice=%s, days=%s)", provider, invoice_id, days)
+    goods_text = (
+        f"Ваш код активации XYZ VPN: {code}. "
+        "Как активировать: откройте Telegram-бота (ссылка в чеке), "
+        f"отправьте /activate и введите код {code}. "
+        f"Срок: {days} дней. Устройств: до 3."
+    )
+    return JSONResponse({"id": str(product_id), "inv": invoice_id, "goods": goods_text, "error": ""})
+
+
+@web.api_route("/ggsel/deliver", methods=["GET", "POST"])
+async def ggsel_deliver(request: Request):
+    """Deliver GGSel activation codes after provider-key and product checks."""
+    return await _deliver_activation(request, "ggsel")
+
+
+@web.api_route("/digiseller/deliver", methods=["GET", "POST"])
+async def digiseller_deliver(request: Request):
+    """Deliver Digiseller activation codes only for verified paid invoices."""
+    return await _deliver_activation(request, "digiseller")
+
 @web.get("/payment/return")
 async def payment_return(order: str):
     return {"ok": True, "message": "Оплата завершена. Вернитесь в Telegram и нажмите «Проверить оплату».", "order": order}
@@ -1977,6 +2473,7 @@ async def on_startup():
 
 
 async def main():
+    dp.message.middleware(MenuResetMiddleware())
     await on_startup()
     import uvicorn
 

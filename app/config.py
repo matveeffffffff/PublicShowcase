@@ -25,6 +25,25 @@ def env_bool(name: str, default: bool = False) -> bool:
     return env(name, str(default)).lower() in {"1", "true", "yes", "on"}
 
 
+def env_product_days(name: str) -> dict[int, int]:
+    result: dict[int, int] = {}
+    for entry in env(name, "").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        product_id_raw, separator, days_raw = entry.partition(":")
+        if not separator or not product_id_raw.isdecimal() or not days_raw.isdecimal():
+            raise RuntimeError(f"Environment variable {name} must use product_id:days pairs")
+        product_id = int(product_id_raw)
+        days = int(days_raw)
+        if product_id <= 0 or not 1 <= days <= 365:
+            raise RuntimeError(f"Environment variable {name} contains an out-of-range value")
+        if product_id in result:
+            raise RuntimeError(f"Environment variable {name} contains a duplicate product ID")
+        result[product_id] = days
+    return result
+
+
 @dataclass(frozen=True)
 class Plan:
     code: str
@@ -101,6 +120,14 @@ class Settings:
     smerch_webhook_url: str
     smerch_payment_method: str
     smerch_currency: str
+    ggsel_api_key: str
+    ggsel_seller_id: int
+    ggsel_enabled: bool
+    ggsel_product_days: dict[int, int]
+    digiseller_api_key: str
+    digiseller_seller_id: int
+    digiseller_enabled: bool
+    digiseller_product_days: dict[int, int]
     xui_base_url: str
     xui_api_token: str
     xui_web_base_path: str
@@ -158,6 +185,14 @@ def load_settings() -> Settings:
         smerch_webhook_url=env("SMERCH_WEBHOOK_URL", ""),
         smerch_payment_method=env("SMERCH_PAYMENT_METHOD", "sbp"),
         smerch_currency=env("SMERCH_CURRENCY", "RUB").upper(),
+        ggsel_api_key=env("GGSEL_API_KEY", ""),
+        ggsel_seller_id=env_int("GGSEL_SELLER_ID", 0),
+        ggsel_enabled=env_bool("GGSEL_ENABLED", True),
+        ggsel_product_days=env_product_days("GGSEL_PRODUCT_DAYS"),
+        digiseller_api_key=env("DIGISELLER_API_KEY", ""),
+        digiseller_seller_id=env_int("DIGISELLER_SELLER_ID", 0),
+        digiseller_enabled=env_bool("DIGISELLER_ENABLED", True),
+        digiseller_product_days=env_product_days("DIGISELLER_PRODUCT_DAYS"),
         xui_base_url=env("XUI_BASE_URL", required=True).rstrip("/"),
         xui_api_token=env("XUI_API_TOKEN", required=True),
         xui_web_base_path=env("XUI_WEB_BASE_PATH", "/"),
