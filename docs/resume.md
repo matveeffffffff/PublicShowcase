@@ -13,7 +13,7 @@ Junior QA Engineer (Manual + API) с опытом тестирования ре�
 # Контакты
 
 - Email: [support@xyzvpn.lol](mailto:support@xyzvpn.lol)
-- GitHub: [matveeffffffff/matvpnbot](https://github.com/matveeffffffff/matvpnbot)
+- GitHub: [matveeffffffff/PublicShowcase](https://github.com/matveeffffffff/PublicShowcase)
 - Telegram: @твой_telegram [уточнить реальный username]
 - Портфолио: `telegra.ph/QA-Portfolio-...` [уточнить рабочую ссылку]
 - Город: [уточнить]
