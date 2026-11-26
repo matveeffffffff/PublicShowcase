@@ -10,11 +10,11 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-API%20testing-FF6C37?logo=postman&logoColor=white)
 ![Open to work](https://img.shields.io/badge/Status-Open%20to%20work-2EA44F)
-[![Live portfolio](https://img.shields.io/badge/Live-portfolio-6f42c1)](https://matveeffffffff.github.io/PublicShowcase/)
+[![Live portfolio](https://img.shields.io/badge/Live-portfolio-6f42c1)](https://matveeffffffff.github.io/matvpnbot/)
 
 **8 баг-репортов · 13 тест-кейсов · 2 проекта · 1 проект в продакшене**
 
-[Скачать резюме PDF](docs/resume.pdf) · [Открыть HTML-резюме](docs/resume.html) · [Live-портфолио](https://matveeffffffff.github.io/PublicShowcase/)
+[Скачать резюме PDF](docs/resume.pdf) · [Открыть HTML-резюме](docs/resume.html) · [Live-портфолио](https://matveeffffffff.github.io/matvpnbot/)
 
 </div>
 
@@ -133,10 +133,17 @@ Jira / Trello  ██████░░░░  Базово
 ## Контакты
 
 - **Email:** [support@xyzvpn.lol](mailto:support@xyzvpn.lol)
-- **GitHub:** [matveeffffffff/PublicShowcase](https://github.com/matveeffffffff/PublicShowcase)
-- **Telegram:** [@wundebruh](https://t.me/wundebruh)
-- **Портфолио:** [GitHub Showcase](https://github.com/matveeffffffff/PublicShowcase)
+- **GitHub:** [matveeffffffff/matvpnbot](https://github.com/matveeffffffff/matvpnbot)
+- **Telegram:** `@твой_telegram` — [уточнить реальный username]
+- **Telegraph-портфолио:** `telegra.ph/QA-Portfolio-...` — [уточнить рабочую ссылку]
 - **Резюме:** [PDF](docs/resume.pdf) · [HTML](docs/resume.html)
-- **Live:** [GitHub Pages](https://matveeffffffff.github.io/PublicShowcase/)
+- **Live:** [GitHub Pages](https://matveeffffffff.github.io/matvpnbot/)
 
-> **Ищу Junior QA роль. Открыт к стажировке/офферу — напишите на [support@xyzvpn.lol](mailto:support@xyzvpn.lol) или в Telegram [@wundebruh](https://t.me/wundebruh).**
+> **Ищу Junior QA роль. Открыт к стажировке/офферу — напишите на [support@xyzvpn.lol](mailto:support@xyzvpn.lol) или в Telegram `@твой_telegram` (username нужно уточнить).**
+
+## Что нужно уточнить перед публичной публикацией
+
+- Реальный Telegram username и рабочая ссылка на Telegraph-портфолио.
+- Город и периоды/длительность проектов, если их нужно указывать.
+- Разрешение на публикацию `support@xyzvpn.lol` как карьерного контакта.
+- Владелец репозитория должен добавить GitHub Description/Topics и загрузить `docs/assets/social-preview.png` в настройках репозитория; через доступные в этой сессии инструменты изменить GitHub metadata нельзя.

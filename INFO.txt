@@ -1,0 +1,33 @@
+=== System ===
+Linux YTA46361682 5.15.0-177-generic #187-Ubuntu SMP Sat Apr 11 22:54:33 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+=== Docker ===
+Docker version 29.8.1, build 4a63305
+Docker Compose version v5.5.1
+
+=== Nginx ===
+nginx version: nginx/1.18.0 (Ubuntu)
+
+=== Python ===
+Python 3.10.12
+
+=== Дата бэкапа ===
+Sun Sep 27 02:01:58 AM UTC 2026
+
+=== x-ui version ===
+3.8.5
+
+=== Xray version ===
+Xray 26.9.9 (Xray, Penetrates Everything.) 52a412d (go1.27.1 linux/amd64)
+A unified platform for anti-censorship.
+
+=== Размеры директорий ===
+270M	/usr/local/x-ui
+12M	/etc/x-ui
+804K	/root/matvpnbot
+120K	/etc/letsencrypt
+96K	/etc/nginx
+
+=== Обновлено ===
+Sun Sep 27 03:33:37 AM UTC 2026
+Причина: перевыпуск SSL через webroot, чистка crontab
