@@ -134,16 +134,9 @@ Jira / Trello  ██████░░░░  Базово
 
 - **Email:** [support@xyzvpn.lol](mailto:support@xyzvpn.lol)
 - **GitHub:** [matveeffffffff/PublicShowcase](https://github.com/matveeffffffff/PublicShowcase)
-- **Telegram:** `@твой_telegram` — [уточнить реальный username]
-- **Telegraph-портфолио:** `telegra.ph/QA-Portfolio-...` — [уточнить рабочую ссылку]
+- **Telegram:** [@wundebruh](https://t.me/wundebruh)
+- **Портфолио:** [GitHub Showcase](https://github.com/matveeffffffff/PublicShowcase)
 - **Резюме:** [PDF](docs/resume.pdf) · [HTML](docs/resume.html)
 - **Live:** [GitHub Pages](https://matveeffffffff.github.io/PublicShowcase/)
 
-> **Ищу Junior QA роль. Открыт к стажировке/офферу — напишите на [support@xyzvpn.lol](mailto:support@xyzvpn.lol) или в Telegram `@твой_telegram` (username нужно уточнить).**
-
-## Что нужно уточнить перед публичной публикацией
-
-- Реальный Telegram username и рабочая ссылка на Telegraph-портфолио.
-- Город и периоды/длительность проектов, если их нужно указывать.
-- Разрешение на публикацию `support@xyzvpn.lol` как карьерного контакта.
-- Владелец репозитория должен добавить GitHub Description/Topics и загрузить `docs/assets/social-preview.png` в настройках репозитория; через доступные в этой сессии инструменты изменить GitHub metadata нельзя.
+> **Ищу Junior QA роль. Открыт к стажировке/офферу — напишите на [support@xyzvpn.lol](mailto:support@xyzvpn.lol) или в Telegram [@wundebruh](https://t.me/wundebruh).**

@@ -6,7 +6,7 @@ lang: ru-RU
 
 # Профиль
 
-Junior QA Engineer (Manual + API) с опытом тестирования реального продукта в продакшене. Проверяю Telegram-бота и REST API для продажи VPN-подписок, интеграции с PostgreSQL, платежными системами и 3x-ui. Нашёл и помог исправить 8 багов, включая 4 проблемы в production-сценариях; подготовил 13 тест-кейсов и регрессионный чек-лист.
+Общий опыт в IT — около 5 лет: работа в криптосфере и продуктовой разработке. Сейчас развиваюсь в направлении QA Engineering. Junior QA Engineer (Manual + API) с опытом тестирования реального продукта в продакшене. Проверяю Telegram-бота и REST API для продажи VPN-подписок, интеграции с PostgreSQL, платежными системами и 3x-ui. Нашёл и помог исправить 8 багов, включая 4 проблемы в production-сценариях; подготовил 13 тест-кейсов и регрессионный чек-лист.
 
 Восстанавливал VPN-сервер из резервной копии и проверял APT keyring, порядок импорта PostgreSQL, сетевой доступ к API из Docker, HTTPS/SNI и end-to-end соединения VLESS/REALITY. В сопутствующей инфраструктурной работе участвовал в проверках L4-каскада на `nftables`; детали адресации не публикую.
 
@@ -14,9 +14,9 @@ Junior QA Engineer (Manual + API) с опытом тестирования ре�
 
 - Email: [support@xyzvpn.lol](mailto:support@xyzvpn.lol)
 - GitHub: [matveeffffffff/PublicShowcase](https://github.com/matveeffffffff/PublicShowcase)
-- Telegram: @твой_telegram [уточнить реальный username]
-- Портфолио: `telegra.ph/QA-Portfolio-...` [уточнить рабочую ссылку]
-- Город: [уточнить]
+- Telegram: [@wundebruh](https://t.me/wundebruh)
+- Портфолио: https://github.com/matveeffffffff/PublicShowcase
+- Город: Санкт-Петербург
 
 # Навыки
 
@@ -34,13 +34,13 @@ Telegram-бот и REST API для продажи и продления VPN-по
 
 QA-фокус: покупка и продление, платежные callbacks, повторные запросы, выдача/активация кода, интеграционные проверки и безопасный отказ при ошибочных данных.
 
-Результат: 8 bug reports (4 production), 13 test cases и регрессионный checklist. Длительность проекта: [уточнить].
+Результат: 8 bug reports (4 production), 13 test cases и регрессионный checklist. Длительность проекта: 3 месяца.
 
 ## Восстановление и проверка VPN-инфраструктуры
 
 Восстановление после переустановки из резервной копии. Проверялись APT keyring, порядок импорта PostgreSQL, доступ из Docker к API панели, HTTPS/SNI, клиентский VLESS/REALITY E2E и L4 port-forwarding через `nftables`.
 
-Отдельная задача — отличать подтверждённый сбой от сетевого симптома, который не получилось стабильно воспроизвести. Период проекта: [уточнить].
+Отдельная задача — отличать подтверждённый сбой от сетевого симптома, который не получилось стабильно воспроизвести.
 
 # Выбранные результаты
 
@@ -70,4 +70,4 @@ Nginx / HTTPS  ████████░░  Уверенно
 Jira / Trello  ██████░░░░  Базово
 ```
 
-**Ищу Junior QA роль. Открыт к стажировке/офферу.** Контакт для связи: [support@xyzvpn.lol](mailto:support@xyzvpn.lol); Telegram username нужно уточнить.
+**Ищу Junior QA роль. Открыт к стажировке/офферу.** Контакт для связи: [support@xyzvpn.lol](mailto:support@xyzvpn.lol); Telegram: [@wundebruh](https://t.me/wundebruh).
