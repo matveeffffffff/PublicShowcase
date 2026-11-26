@@ -1,0 +1,25 @@
+name: Markdown lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  markdownlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lint portfolio Markdown
+        run: >-
+          npx --yes markdownlint-cli2@0.18.1
+          README.md CONTRIBUTING.md
+          "bug-reports/**/*.md" "test-cases/**/*.md"
+          "checklists/**/*.md" "sql/**/*.md" "docs/**/*.md"
+          "screenshots/**/*.md"

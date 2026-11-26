@@ -1,0 +1,26 @@
+name: Markdown links
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check README and portfolio Markdown links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --verbose --no-progress --exclude-mail
+            --exclude '^https://matveeffffffff\.github\.io/matvpnbot/?$'
+            README.md CONTRIBUTING.md
+            bug-reports/**/*.md test-cases/**/*.md
+            checklists/**/*.md sql/**/*.md docs/**/*.md screenshots/**/*.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

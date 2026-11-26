@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Матвеев Владислав — Junior QA Engineer (Manual + API)">
+  <title>Матвеев Владислав — Junior QA Engineer</title>
+  <style>
+    :root { color-scheme: light; --ink: #172033; --muted: #526078; --accent: #2867c7; --line: #d7dfeb; --panel: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9eef6; color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 900px; margin: 32px auto; padding: 48px; background: #fff; box-shadow: 0 16px 48px #13213a1c; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; }
+    h2 { margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); color: var(--accent); font-size: 1.25rem; }
+    h3 { margin: 18px 0 6px; font-size: 1.05rem; }
+    a { color: var(--accent); overflow-wrap: anywhere; }
+    .role { margin: 8px 0 10px; font-size: 1.2rem; font-weight: 650; }
+    .contact, .muted { color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .chips span { padding: 4px 10px; border-radius: 999px; background: var(--panel); color: #234b86; font-size: .88rem; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .card { padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+    .bar { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
+    footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); }
+    @media (max-width: 640px) { main { margin: 0; padding: 28px 20px; } .grid { grid-template-columns: 1fr; } }
+    @media print { body { background: #fff; } main { margin: 0; padding: 0; box-shadow: none; } a { color: inherit; text-decoration: none; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Матвеев Владислав</h1>
+    <p class="role">Junior QA Engineer (Manual + API)</p>
+    <p class="contact">
+      <a href="mailto:support@xyzvpn.lol">support@xyzvpn.lol</a> ·
+      <a href="https://github.com/matveeffffffff/matvpnbot">GitHub: matveeffffffff/matvpnbot</a><br>
+      Telegram: @твой_telegram [уточнить] · Город: [уточнить]
+    </p>
+    <div class="chips">
+      <span>Python 3.12</span><span>FastAPI</span><span>PostgreSQL</span>
+      <span>Docker</span><span>Postman</span><span>Open to work</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Профиль</h2>
+    <p>Junior QA Engineer с опытом тестирования реального Telegram-продукта и REST API в продакшене. Проверяю платежные callbacks, пользовательские сценарии, повторные операции и интеграции с PostgreSQL и 3x-ui. По материалам проекта оформлены 8 баг-репортов, включая 4 production-дефекта, и 13 тест-кейсов.</p>
+  </section>
+
+  <section>
+    <h2>Проекты</h2>
+    <div class="grid">
+      <article class="card">
+        <h3>XYZ VPN Bot — production</h3>
+        <p>Telegram-бот и REST API для VPN-подписок. Стек: Python 3.12, FastAPI, aiogram 3, PostgreSQL, Docker, Nginx, 3x-ui и платежные интеграции, включая smerch.io.</p>
+        <p class="muted">QA: ручное, API и регрессионное тестирование; callbacks, активация и идемпотентность.</p>
+      </article>
+      <article class="card">
+        <h3>Восстановление VPN-сервера и каскад</h3>
+        <p>APT keyring, порядок PostgreSQL restore, доступ к API из Docker, HTTPS/SNI, VLESS/REALITY E2E и L4 port-forwarding через nftables.</p>
+        <p class="muted">Адреса, правила и клиентские данные скрыты; длительность проекта: [уточнить].</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2>Избранные дефекты</h2>
+    <ul>
+      <li><strong>BUG-001:</strong> malformed JSON callback — безопасный разбор payload без записи тела в логи.</li>
+      <li><strong>BUG-002:</strong> повторная активация — атомарная блокировка кода до создания подписки.</li>
+      <li><strong>BUG-005:</strong> APT keyring — исправлены права, мешавшие проверке репозитория.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Тест-дизайн и проверка</h2>
+    <p>Границы срока: <code>days=0/1/30/365/366</code>. Эквивалентные классы кода: <code>XYZ-XXXXXXXX</code>, неверный префикс, длина и набор символов. 13 кейсов охватывают callbacks, восстановление БД, APT, Docker-сеть, TLS/SNI и VLESS/REALITY.</p>
+    <p><strong>Неподтверждённый симптом:</strong> NODE22-INTERMITTENT-01 не удалось стабильно воспроизвести; причина и фикс не заявляются.</p>
+  </section>
+
+  <section>
+    <h2>Навыки</h2>
+    <p>Testing: функциональное, регрессионное, интеграционное, API, webhooks, классы эквивалентности и граничные значения.</p>
+    <p>Tools: Postman, DevTools, SQL, Git, Docker/Compose, Linux/CLI, Nginx, Jira/Trello.</p>
+    <p>Stack: Python 3.12, FastAPI, aiogram 3, PostgreSQL, 3x-ui, VLESS/REALITY, XHTTP, nftables.</p>
+    <div class="bar">Python 3.12    ████████░░  Уверенно
+Postman        ████████░░  Уверенно
+SQL            ██████░░░░  Средне-уверенно
+DevTools       ████████░░  Уверенно
+Git            ██████░░░░  Средне
+Docker         ████████░░  Уверенно
+Linux / CLI    ████████░░  Уверенно
+Nginx / HTTPS  ████████░░  Уверенно
+Jira / Trello  ██████░░░░  Базово</div>
+  </section>
+
+  <footer>
+    <strong>Ищу Junior QA роль. Открыт к стажировке/офферу.</strong>
+    <p>Связь: <a href="mailto:support@xyzvpn.lol">support@xyzvpn.lol</a>. Telegram: @твой_telegram [уточнить].</p>
+  </footer>
+</main>
+</body>
+</html>
