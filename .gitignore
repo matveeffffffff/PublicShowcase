@@ -1,1 +1,8 @@
+# Local configuration, credentials, and runtime state.
+.env*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.tar.gz
 .venv/
