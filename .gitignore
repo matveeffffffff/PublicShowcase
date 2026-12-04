@@ -6,3 +6,8 @@
 *.sqlite3
 *.tar.gz
 .venv/
+.env
+.env.*
+*.sqlite*
+*.tgz
+*.zip
