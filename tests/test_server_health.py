@@ -215,7 +215,7 @@ class RemoteEdgeCheckTest(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(return_value=Process()),
         ) as create_process:
             result = await run_edge_check_ssh(
-                "203.0.113.11",
+                "203.0.113.10",
                 "edge-check",
                 "/run/secrets/edge-check-key",
                 "/run/secrets/edge-check-known-hosts",
@@ -225,7 +225,7 @@ class RemoteEdgeCheckTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args[0], "ssh")
         self.assertIn("StrictHostKeyChecking=yes", args)
         self.assertIn("UserKnownHostsFile=/run/secrets/edge-check-known-hosts", args)
-        self.assertEqual(args[-1], "edge-check@203.0.113.11")
+        self.assertEqual(args[-1], "edge-check@203.0.113.10")
         self.assertNotIn("sudo", args)
         self.assertTrue(result["ok"])
         self.assertEqual(result["output"], "=== report ===\n")
@@ -242,7 +242,7 @@ class RemoteEdgeCheckTest(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(return_value=Process()),
         ):
             result = await run_edge_check_ssh(
-                "203.0.113.11",
+                "203.0.113.10",
                 "edge-check",
                 "/key",
                 "/known_hosts",

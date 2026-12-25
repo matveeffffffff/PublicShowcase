@@ -1,11 +1,29 @@
 import json
+import os
 import re
 import ssl
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-XUI = "https://panel.example.com:35077/PANEL_PATH"
-TOKEN = "panel-token-redacted"
+
+def _load_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if value:
+        return value
+    env_file = Path(__file__).resolve().parent / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line.startswith(f"{name}="):
+                return line.split("=", 1)[1].strip()
+    return ""
+
+
+XUI = _load_env("XUI_BASE_URL").rstrip("/")
+TOKEN = _load_env("XUI_API_TOKEN")
+if not XUI or not TOKEN:
+    raise SystemExit("Set XUI_BASE_URL and XUI_API_TOKEN in the environment or in .env")
 NOW = datetime.now(timezone.utc)
 NOW_MS = int(NOW.timestamp() * 1000)
 

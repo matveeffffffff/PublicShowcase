@@ -68,7 +68,9 @@ echo "⏳ Ждём Postgres..."
 sleep 15
 
 echo "💾 Восстанавливаю базу данных..."
-docker compose exec -T db psql -U vpnbot -d vpnbotdb < $BACKUP_DIR/postgres.sql
+DB_USER="${DB_USER:-vpnbot}"
+DB_NAME="${DB_NAME:-vpnbotdb}"
+docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" < "$BACKUP_DIR/postgres.sql"
 
 docker compose restart bot
 
@@ -82,8 +84,8 @@ echo "=== Порты ==="
 ss -tlnp | grep -E ':443|:8443|:8444'
 echo ""
 echo "=== HTTPS ==="
-curl -s -o /dev/null -w "bot 443: %{http_code}\n" https://bot.example.com/
-curl -s -o /dev/null -w "smerch: %{http_code}\n" https://bot.example.com/payments/smerch
+curl -s -o /dev/null -w "bot 443: %{http_code}\n" "https://${BOT_DOMAIN:-bot.example.com}/"
+curl -s -o /dev/null -w "smerch: %{http_code}\n" "https://${BOT_DOMAIN:-bot.example.com}/payments/smerch"
 echo ""
 echo "=== Логи бота ==="
 docker compose logs --tail=20 bot

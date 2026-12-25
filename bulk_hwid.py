@@ -1,9 +1,27 @@
 import json
+import os
 import urllib.request
 import ssl
+from pathlib import Path
 
-XUI_BASE = "https://panel.example.com:35077/PANEL_PATH"
-XUI_TOKEN = "panel-token-redacted"
+
+def _load_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if value:
+        return value
+    env_file = Path(__file__).resolve().parent / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line.startswith(f"{name}="):
+                return line.split("=", 1)[1].strip()
+    return ""
+
+
+XUI_BASE = _load_env("XUI_BASE_URL").rstrip("/")
+XUI_TOKEN = _load_env("XUI_API_TOKEN")
+if not XUI_BASE or not XUI_TOKEN:
+    raise SystemExit("Set XUI_BASE_URL and XUI_API_TOKEN in the environment or in .env")
 HWID_LIMIT = 3
 
 ctx = ssl.create_default_context()

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TARGET_IP="${1:-203.0.113.10}"
+TARGET_IP="${1:?usage: check-edge.sh <target-ip> [port] [count] [iface]}"
 TARGET_PORT="${2:-443}"
 COUNT="${3:-200}"
 IFACE="${4:-ens3}"

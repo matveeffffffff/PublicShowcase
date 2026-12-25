@@ -60,7 +60,7 @@ class EdgeCheckSshConfigurationTest(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "EDGE_CHECK_SSH_HOST": "203.0.113.11",
+                "EDGE_CHECK_SSH_HOST": "203.0.113.10",
                 "EDGE_CHECK_SSH_USER": "edge-check",
                 "EDGE_CHECK_SSH_KEY_FILE": "/run/secrets/edge-check-key",
                 "EDGE_CHECK_SSH_KNOWN_HOSTS_FILE": "/run/secrets/edge-check-known-hosts",
@@ -70,7 +70,7 @@ class EdgeCheckSshConfigurationTest(unittest.TestCase):
             config = load_edge_check_ssh()
 
         self.assertTrue(config.enabled)
-        self.assertEqual(config.host, "203.0.113.11")
+        self.assertEqual(config.host, "203.0.113.10")
         self.assertEqual(config.user, "edge-check")
         self.assertEqual(config.timeout_seconds, 480)
 
