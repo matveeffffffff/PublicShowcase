@@ -11,3 +11,5 @@
 *.sqlite*
 *.tgz
 *.zip
+__pycache__/
+*.pyc
