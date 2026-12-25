@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Подготовка к QA-интервью на примере Telegram VPN-бота: архитектура, Nginx, API, webhooks, Docker, PostgreSQL и реальные QA-кейсы.">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>QA interview guide — XYZ VPN Bot</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --surface: #fff;
+      --soft: #edf3fa;
+      --text: #19243a;
+      --muted: #596a83;
+      --line: #d7e0ec;
+      --accent: #2867c7;
+      --accent-soft: #e4efff;
+      --good: #237a52;
+      --warn: #a45b0a;
+      --shadow: 0 10px 32px rgb(23 43 77 / 8%);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101722;
+      --surface: #182332;
+      --soft: #202e40;
+      --text: #e8eff8;
+      --muted: #aab8ca;
+      --line: #334459;
+      --accent: #80b5ff;
+      --accent-soft: #253b58;
+      --good: #85d4a9;
+      --warn: #ffc27c;
+      --shadow: 0 10px 32px rgb(0 0 0 / 22%);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .skip { position: absolute; left: -9999px; top: 8px; z-index: 4; }
+    .skip:focus { left: 8px; padding: 8px 12px; background: var(--surface); }
+    .layout { min-height: 100vh; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 26px 18px;
+      background: var(--surface);
+      border-right: 1px solid var(--line);
+    }
+    .brand { margin: 0 0 4px; font-size: 1.05rem; font-weight: 760; }
+    .brand-sub { margin: 0 0 18px; color: var(--muted); font-size: .88rem; }
+    nav { display: grid; gap: 3px; }
+    nav a {
+      padding: 7px 9px;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: .93rem;
+    }
+    nav a:hover, nav a:focus-visible { background: var(--accent-soft); color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    button, input {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 11px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+    button { cursor: pointer; }
+    .menu-button { display: none; }
+    main { width: min(100%, 1120px); margin: 0 auto; padding: 34px clamp(18px, 5vw, 62px) 68px; }
+    .hero {
+      padding: clamp(24px, 5vw, 44px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background:
+        radial-gradient(circle at 90% 10%, var(--accent-soft), transparent 36%),
+        var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow { color: var(--accent); font-size: .84rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 5px 0 10px; font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1; letter-spacing: -.04em; }
+    h2 { margin: 0 0 14px; font-size: clamp(1.45rem, 3vw, 1.95rem); letter-spacing: -.02em; }
+    h3 { margin: 0 0 8px; font-size: 1.12rem; }
+    p { margin: 8px 0 14px; }
+    .lead { max-width: 780px; color: var(--muted); font-size: 1.08rem; }
+    .badges, .actions, .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge, .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--text);
+      font-size: .86rem;
+      text-decoration: none;
+    }
+    .actions { margin-top: 18px; }
+    .button-link {
+      display: inline-block;
+      padding: 9px 13px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .button-link.secondary { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    section { margin-top: 28px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .card { padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .card p:last-child { margin-bottom: 0; }
+    .muted, .meta { color: var(--muted); }
+    .meta { font-size: .9rem; }
+    .callout {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      background: var(--soft);
+    }
+    .callout.warn { border-left-color: var(--warn); }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+      counter-reset: flow;
+    }
+    .flow-item {
+      position: relative;
+      min-height: 116px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--soft);
+      counter-increment: flow;
+    }
+    .flow-item::before {
+      content: counter(flow, decimal-leading-zero);
+      display: block;
+      margin-bottom: 7px;
+      color: var(--accent);
+      font-size: .8rem;
+      font-weight: 800;
+    }
+    .flow-item strong { display: block; }
+    .flow-item span { color: var(--muted); font-size: .9rem; }
+    .interview-answer { border-left: 4px solid var(--good); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: .9rem; }
+    code, pre { border-radius: 7px; background: var(--soft); }
+    code { padding: 2px 5px; overflow-wrap: anywhere; }
+    pre { overflow-x: auto; padding: 14px; }
+    .qa-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 16px; }
+    .qa-toolbar input { flex: 1 1 260px; min-width: 0; }
+    .qa-toolbar output { color: var(--muted); font-size: .9rem; }
+    .qa-list { display: grid; gap: 9px; }
+    details.qa {
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--surface);
+    }
+    details.qa[hidden] { display: none; }
+    details.qa summary { padding: 13px 15px; cursor: pointer; font-weight: 720; }
+    details.qa summary::marker { color: var(--accent); }
+    .answer { padding: 0 15px 15px; color: var(--muted); }
+    .answer p:last-child { margin-bottom: 0; }
+    .answer strong { color: var(--text); }
+    .answer ul, .answer ol { padding-left: 22px; }
+    .check-list li { margin: 5px 0; }
+    footer { margin-top: 28px; color: var(--muted); text-align: center; font-size: .9rem; }
+    @media (max-width: 820px) {
+      .layout { display: block; }
+      aside { position: sticky; z-index: 3; height: auto; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .aside-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .brand-sub { margin: 0; }
+      .menu-button { display: inline-block; }
+      nav { display: none; padding-top: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      nav.open { display: grid; }
+      .controls { margin-top: 8px; }
+      main { padding-top: 18px; }
+      .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-item { min-height: 0; }
+      .hero { border-radius: 14px; }
+      section { margin-top: 16px; border-radius: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      .layout { display: block; }
+      aside, .qa-toolbar, .actions, .skip { display: none !important; }
+      main { width: 100%; padding: 0; }
+      .hero, section { box-shadow: none; break-inside: avoid; }
+      details.qa, details.qa[hidden] { display: block !important; break-inside: avoid; }
+      details.qa:not([open]) > .answer { display: block !important; }
+      body { background: #fff; color: #111; }
+      a { color: #111; }
+    }
+  </style>
+</head>
+<body>
+<a class="skip" href="#about">Перейти к содержанию</a>
+<div class="layout">
+  <aside>
+    <div class="aside-head">
+      <div>
+        <p class="brand">QA interview guide</p>
+        <p class="brand-sub">XYZ VPN Bot · практика на проекте</p>
+      </div>
+      <button class="menu-button" id="menuToggle" aria-expanded="false" aria-controls="siteNav">Разделы</button>
+    </div>
+    <nav id="siteNav" aria-label="Разделы страницы">
+      <a href="#about">Краткий рассказ</a>
+      <a href="#architecture">Архитектура</a>
+      <a href="#terms">Термины</a>
+      <a href="#qa">Вопросы и ответы</a>
+      <a href="#cases">Мои QA-кейсы</a>
+      <a href="#workflow">Как тестирую</a>
+      <a href="#honesty">Что важно не преувеличивать</a>
+      <a href="#sources">Материалы проекта</a>
+    </nav>
+    <div class="controls">
+      <button id="themeToggle" aria-label="Переключить тему">Сменить тему</button>
+      <a class="badge" href="index.html">Портфолио</a>
+    </div>
+  </aside>
+
+  <main>
+    <header class="hero" id="about">
+      <p class="eyebrow">Interview notes · Junior QA · Manual + API</p>
+      <h1>Как рассказать о проекте на QA-интервью</h1>
+      <p class="lead">Шпаргалка по реальному Telegram VPN-боту: что делает система, как идут платежи и запросы, зачем нужны Nginx, Docker и PostgreSQL, как проверялись интеграции и что отвечать на вопросы интервьюера.</p>
+      <div class="badges" aria-label="Стек проекта">
+        <span class="badge">Python</span><span class="badge">aiogram</span>
+        <span class="badge">FastAPI</span><span class="badge">PostgreSQL</span>
+        <span class="badge">Docker Compose</span><span class="badge">Nginx</span>
+        <span class="badge">Postman</span><span class="badge">3x-ui / Xray</span>
+      </div>
+      <div class="actions">
+        <a class="button-link" href="#qa">Перейти к вопросам</a>
+        <a class="button-link secondary" href="xyz-vpn-bot-case-study.md">Кейс проекта</a>
+        <button class="button-link secondary" type="button" onclick="window.print()">Печать / PDF</button>
+      </div>
+    </header>
+
+    <section>
+      <h2>Короткий рассказ о проекте (около минуты)</h2>
+      <article class="card interview-answer">
+        <p>«Я занимался ручным и API-тестированием Telegram-бота для покупки и продления VPN-подписок. Бот написан на Python: Telegram-сценарии обрабатываются через aiogram, HTTP API и платежные webhooks — через FastAPI. PostgreSQL хранит пользователей, заказы, промокоды и активации; через API панель 3x-ui управляет VPN-клиентами. Сервисы запускаются в Docker Compose, входящий HTTPS-трафик направляется через Nginx.</p>
+        <p>Я проверял позитивные и негативные сценарии оплаты, активацию кодов, повторные callbacks, граничные значения и интеграционные маршруты. В проектных материалах есть 8 оформленных баг-репортов, 13 тест-кейсов и регрессионный чек-лист. Например, мы разобрали гонку при повторной активации: код нужно атомарно зарезервировать до создания подписки, иначе два параллельных запроса могут создать дубли. Для диагностики проверял каждый слой отдельно — API, базу, Docker-сеть, TLS/SNI и конечный VPN-профиль».</p>
+        <p class="meta">Рассказывай только о тех задачах и проверках, в которых участвовал лично. Числа и статусы здесь взяты из материалов репозитория; это не заявление о новом полном прогоне.</p>
+      </article>
+    </section>
+
+    <section id="architecture">
+      <h2>Из чего состоит проект</h2>
+      <p>В системе есть пользовательская часть (бот), серверная часть (HTTP API и логика подписок), база и внешние интеграции. Рядом работает инфраструктура доставки VPN-подключений.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Приложение</h3>
+          <p><strong>aiogram</strong> принимает команды, сообщения и callback-кнопки Telegram: покупка, продление, поддержка, промокоды и активация. В коде предусмотрены пользовательские и административные сценарии.</p>
+        </article>
+        <article class="card">
+          <h3>HTTP API и платежи</h3>
+          <p><strong>FastAPI</strong> предоставляет health endpoint и обработчики платежных callbacks/delivery. Интеграции включают YooKassa, Telegram Stars, Heleket, smerch.io и Digiseller.</p>
+        </article>
+        <article class="card">
+          <h3>Данные</h3>
+          <p><strong>PostgreSQL</strong> хранит состояние приложения: пользователей, заказы, промокоды, активации, обращения поддержки и события мониторинга. Доступ реализован асинхронно через SQLAlchemy.</p>
+        </article>
+        <article class="card">
+          <h3>VPN-панель</h3>
+          <p><strong>3x-ui</strong> — панель управления конфигурацией Xray: inbound-профили и клиентские записи. Бот обращается к её API для операций с подписками. Это отдельная система от PostgreSQL приложения.</p>
+        </article>
+        <article class="card">
+          <h3>Развёртывание</h3>
+          <p><strong>Docker Compose</strong> поднимает контейнер бота/API и PostgreSQL, задаёт переменные среды, тома, health check БД и порядок запуска зависимых сервисов.</p>
+        </article>
+        <article class="card">
+          <h3>Входящий трафик</h3>
+          <p><strong>Nginx</strong> может работать как HTTP reverse proxy и как TCP/UDP stream-прокси. В инфраструктуре также применяются маршрутизация по TLS SNI и L4-пересылка между узлами.</p>
+        </article>
+      </div>
+
+      <h3 style="margin-top:22px">Поток платежа и выдачи</h3>
+      <div class="flow" aria-label="Этапы платежа">
+        <div class="flow-item"><strong>Покупка в Telegram</strong><span>Выбор тарифа, режима и способа оплаты.</span></div>
+        <div class="flow-item"><strong>Создание заказа</strong><span>Приложение фиксирует заказ и идентификатор платежа.</span></div>
+        <div class="flow-item"><strong>Webhook провайдера</strong><span>API проверяет подпись/данные и ищет нужный заказ.</span></div>
+        <div class="flow-item"><strong>Подтверждение</strong><span>Состояние заказа обновляется, запускается выдача или продление.</span></div>
+        <div class="flow-item"><strong>Provisioning</strong><span>Бот через 3x-ui добавляет или изменяет VPN-клиента.</span></div>
+        <div class="flow-item"><strong>Ответ пользователю</strong><span>Показывается информация о подписке и ссылка/QR-код.</span></div>
+        <div class="flow-item"><strong>Повтор callback</strong><span>Провайдер может доставить событие повторно.</span></div>
+        <div class="flow-item"><strong>Защита от дубля</strong><span>Повторная обработка не должна выдать второй продукт.</span></div>
+      </div>
+
+      <div class="callout">
+        <strong>Пример отдельного Digiseller flow:</strong> сервер разбирает JSON или form body, проверяет API-ключ, сверяет товар и оплаченный invoice с API провайдера и берёт длительность из конфигурации товара. Повторный invoice должен вернуть существующую активацию, а не создавать новую.
+      </div>
+
+      <h3 style="margin-top:22px">Путь VPN-подключения: на что смотрит QA</h3>
+      <div class="flow" aria-label="Слои сетевого пути">
+        <div class="flow-item"><strong>Клиентское приложение</strong><span>Импортировало ссылку, выбрало профиль и направило запрос в туннель.</span></div>
+        <div class="flow-item"><strong>Публичная точка входа</strong><span>DNS, IP/порт, TCP или UDP и внешний edge.</span></div>
+        <div class="flow-item"><strong>TLS / SNI / proxy</strong><span>Имя сервера должно попасть в правильный маршрут и backend.</span></div>
+        <div class="flow-item"><strong>Inbound Xray</strong><span>Панельная конфигурация принимает VPN-соединение.</span></div>
+      </div>
+      <p class="muted">Если профиль не подключается, один успешный HTTP health check ещё не доказывает исправность VPN-туннеля. Нужно проверять всю цепочку и понимать, на каком именно шаге появляется отказ.</p>
+    </section>
+
+    <section id="terms">
+      <h2>Термины, которые полезно объяснить</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Термин</th><th>Короткое объяснение</th><th>Как связано с проектом</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Nginx</strong></td><td>Веб-сервер и прокси. HTTP reverse proxy принимает HTTP(S) и передаёт запрос приложению; stream-модуль проксирует TCP/UDP без разбора HTTP.</td><td>Маршрутизация входящих запросов и сетевых соединений к нужному upstream.</td></tr>
+            <tr><td><strong>Reverse proxy</strong></td><td>Посредник перед backend: принимает запросы от клиента и пересылает их внутреннему сервису.</td><td>Позволяет разделить публичную точку входа, TLS и приложение; проверять доступность можно отдельно по каждому звену.</td></tr>
+            <tr><td><strong>SNI</strong></td><td>Имя сервера в TLS ClientHello, по которому сервер может выбрать сертификат или маршрут ещё до HTTP-запроса.</td><td>Используется для направления TLS-подключения к нужному сервису. DNS-имя, SNI и сертификат должны соответствовать ожидаемому маршруту.</td></tr>
+            <tr><td><strong>Docker Compose</strong></td><td>Файл-описание нескольких контейнеров, их параметров, сети, томов и зависимостей.</td><td>Бот/API и PostgreSQL запускаются вместе; health check помогает дождаться готовности БД.</td></tr>
+            <tr><td><strong>Webhook</strong></td><td>HTTP callback: внешний сервис сам отправляет событие в приложение.</td><td>Платёжный провайдер сообщает о статусе платежа; приложение обязано проверять источник, подпись, заказ и повтор события.</td></tr>
+            <tr><td><strong>Идемпотентность</strong></td><td>Повтор одного и того же запроса не должен создавать дополнительный эффект.</td><td>Повторный webhook или активационный код не должен породить второй заказ, код или VPN-клиента.</td></tr>
+            <tr><td><strong>PostgreSQL / SQLAlchemy</strong></td><td>PostgreSQL — реляционная БД; SQLAlchemy — ORM и слой запросов из Python.</td><td>Сохраняет заказы и статусы. Проверяю не только HTTP-ответ, но и ожидаемое изменение состояния.</td></tr>
+            <tr><td><strong>3x-ui и Xray</strong></td><td>3x-ui — управляющая панель/API; Xray — сервис обработки сетевых VPN-подключений по заданным inbound/outbound конфигам.</td><td>Успех API панели не гарантирует, что клиентский трафик проходит через внешний маршрут и inbound.</td></tr>
+            <tr><td><strong>DNAT / SNAT</strong></td><td>DNAT меняет адрес/порт назначения; SNAT меняет исходный адрес, часто чтобы обеспечить обратный путь.</td><td>На L4-front NAT может переслать входящее соединение на backend. Это не то же самое, что Xray outbound или egress.</td></tr>
+            <tr><td><strong>CI и тестовая автоматизация</strong></td><td>CI автоматически выполняет проверки/сборку при изменениях; автоматические тесты запускаются кодом, а ручные тесты выполняет человек.</td><td>В репозитории есть Python unittest-проверки; 13 записей в test-cases — отдельные QA-сценарии, их нельзя автоматически называть 13 автотестами.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="qa">
+      <h2>Вопросы интервьюера и ответы</h2>
+      <p class="muted">Ответы — опорные формулировки. Подстрой под свой опыт; в первую очередь рассказывай «что проверил → что увидел → как локализовал → чем подтвердил».</p>
+      <div class="qa-toolbar">
+        <input id="qaSearch" type="search" placeholder="Найти вопрос, например: nginx, webhook, SQL…" aria-label="Поиск по вопросам и ответам">
+        <button id="expandAll" type="button">Раскрыть всё</button>
+        <output id="qaCount" aria-live="polite"></output>
+      </div>
+
+      <div class="qa-list" id="qaList">
+        <details class="qa" open>
+          <summary>1. Расскажите, что это за проект и какую роль вы выполняли?</summary>
+          <div class="answer">
+            <p>Это Telegram-бот с HTTP API для покупки и продления VPN-подписок. Я занимался QA: проверял пользовательские сценарии, API и платежные callbacks, негативные случаи и интеграции с базой и VPN-панелью; оформлял тест-кейсы, баг-репорты и регрессионный чек-лист. Для рассказа привожу конкретный дефект и объясняю, как воспроизвёл и локализовал его.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>2. Как работает система от нажатия «Оплатить» до получения подписки?</summary>
+          <div class="answer">
+            <p>Пользователь выбирает режим, тариф и провайдера в боте. Приложение создаёт заказ и отправляет пользователя на оплату. Затем провайдер вызывает webhook; backend валидирует событие, находит заказ, безопасно переводит его в оплаченный статус и запускает выдачу/продление через API 3x-ui. Бот сообщает результат. Проверять нужно каждую границу: заказ, подпись и статус webhook, запись БД, provisioning и ответ пользователю.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>3. Что такое Nginx и зачем он нужен в этой архитектуре?</summary>
+          <div class="answer">
+            <p>Nginx — веб-сервер и reverse proxy. Для HTTP он может принимать запрос, завершать TLS и пересылать запрос в FastAPI или другой upstream. Модуль <code>stream</code> проксирует TCP/UDP на транспортном уровне, не разбирая HTTP URL. Это помогает централизовать ingress и направлять разные подключения по конфигурации. При диагностике я не смешиваю HTTP reverse proxy и L4 stream-маршрут — проверяю каждый отдельно.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>4. Чем reverse proxy отличается от forward proxy?</summary>
+          <div class="answer">
+            <p>Reverse proxy стоит перед серверами и представляет backend для внешних клиентов. Forward proxy стоит на стороне клиента и выполняет запросы от его имени к внешним ресурсам. В проекте Nginx используется как входной proxy для серверной инфраструктуры, а не как пользовательский forward proxy.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>5. Что такое SNI и как проверять проблему с HTTPS-маршрутом?</summary>
+          <div class="answer">
+            <p>SNI — имя сервера, передаваемое в начале TLS handshake. Оно позволяет выбрать сертификат и/или маршрут до того, как клиент отправил HTTP Host/path. Я сверяю имя в клиентском профиле, DNS-результат, сертификат, Nginx SNI-map/upstream и логи backend. Проверка только IP:port или HTTP 200 на другом hostname не подтверждает правильный SNI-путь.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>6. Чем FastAPI отличается от aiogram здесь?</summary>
+          <div class="answer">
+            <p>aiogram обрабатывает Telegram updates: команды, сообщения и callback-кнопки. FastAPI обрабатывает входящие HTTP-запросы, например webhooks платёжных систем и health endpoint. В приложении оба компонента работают в асинхронном Python-процессе, но это разные интерфейсы и разные входные сценарии.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>7. Что такое webhook и как вы его тестируете?</summary>
+          <div class="answer">
+            <p>Webhook — серверный HTTP-вызов от провайдера к нашему API. Проверяю валидный callback, отсутствующую/неверную подпись, некорректное тело, неизвестный ID, неподходящий статус и повторную доставку. Проверяю не только HTTP-ответ, но и что заказ не стал оплаченным ошибочно и что подписка не выдана при невалидном событии. Тестовые секреты и реальные платежные данные не помещаю в коллекцию/отчёт.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>8. Зачем проверять цифровую подпись webhook?</summary>
+          <div class="answer">
+            <p>Чтобы не принимать поддельное сообщение как подтверждение оплаты. Backend пересчитывает подпись по правилам провайдера и сравнивает её с полученной; сравнение должно быть безопасным для секретов. Если подпись невалидна, состояние заказа и provisioning не должны измениться. Также нельзя считать доверенным произвольный статус из запроса без проверки заказа/платежа.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>9. Что такое идемпотентность? Какой кейс был в проекте?</summary>
+          <div class="answer">
+            <p>Одна и та же операция при повторном запросе не создаёт дублирующий эффект. Платёжный провайдер может повторить webhook, а пользователь — отправить один код активации дважды. Проверяю повтор того же invoice/transaction и сравниваю состояние до и после. Для активации код переводится из доступного состояния в резервируемое атомарным изменением в БД до provisioning; только один конкурентный запрос должен успешно его захватить.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>10. Что такое race condition и как её воспроизвести?</summary>
+          <div class="answer">
+            <p>Race condition возникает, когда результат зависит от порядка параллельных операций. Для активационного кода отправляю два запроса почти одновременно с одним доступным кодом, затем проверяю число созданных клиентов и состояние записи. Проверку «свободен ли код» и последующую отметку нельзя оставлять двумя незащищёнными шагами: нужен атомарный claim/ограничение на уровне БД, а проигравший запрос не должен продолжать provisioning.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>11. Что именно проверяете в PostgreSQL, кроме факта наличия ответа API?</summary>
+          <div class="answer">
+            <p>Сверяю состояние до/после: заказ привязан к нужному платежу и пользователю, статус изменился только при валидном событии, повтор не создал вторую запись, код активации имеет ожидаемое состояние. Проверяю ключи/уникальность и консистентность связей. В production не меняю данные ради теста; использую безопасную тестовую среду или read-only выборки и скрываю персональные данные.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>12. Зачем приложению Docker Compose и health check БД?</summary>
+          <div class="answer">
+            <p>Compose описывает несколько сервисов, их окружение, тома, сеть и зависимости единым файлом. Health check проверяет, что PostgreSQL действительно готов принимать соединения, а не просто запущен как процесс. Это снижает риск старта приложения до базы, но само по себе не проверяет бизнес-функции приложения и не заменяет проверку корректного восстановления данных.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>13. Почему контейнер может достучаться до сервиса с хоста, но не из контейнера?</summary>
+          <div class="answer">
+            <p>У контейнера отдельные сеть и DNS-разрешение; адрес, доступный на host loopback, не всегда доступен контейнеру по тому же имени. Проверяю разрешение имени из контейнера, маршрут, порт, firewall, bind address и правила Compose/host-gateway. В проекте был инцидент, где API панели отвечал с хоста, но бот из Docker ходил по неподходящему адресу. Проверку нужно выполнять из того же network namespace, где работает приложение.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>14. В чём разница между 3x-ui и Xray?</summary>
+          <div class="answer">
+            <p>3x-ui — управляющая панель и API для настройки и учёта клиентов/inbound. Xray — процесс, который обслуживает сетевые соединения по этой конфигурации. API-запись клиента может существовать, но профиль всё равно не заработает, если endpoint, порт, TLS/SNI, сетевой маршрут или inbound не совпали. Поэтому проверка панели и клиентский E2E — разные уровни теста.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>15. Как искать причину, если VPN-профиль импортируется, но не подключается?</summary>
+          <div class="answer">
+            <p>Начинаю с данных профиля и делю путь на слои: адрес/порт из выданной ссылки → DNS → TCP/UDP reachability → TLS/SNI → Nginx или L4 edge → inbound/Xray → клиентский запрос через туннель. Сверяю ссылку с фактическим listen address. Например, если сервис слушает только loopback на внутреннем порту, в клиентской ссылке должен быть публичный endpoint/port override, а не внутренний адрес. После изменения обновляю подписку и проверяю именно выданную запись. Серверный TCP connect не равен успешному тесту с устройства пользователя.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>16. Что такое тест-кейс, чек-лист и баг-репорт?</summary>
+          <div class="answer">
+            <p><strong>Тест-кейс</strong> — воспроизводимые предусловия, шаги и ожидаемый результат. <strong>Чек-лист</strong> — краткий список проверок для быстрого повторного прогона. <strong>Баг-репорт</strong> описывает фактическое отклонение: среду/build, предусловия, шаги, expected/actual, severity/priority и доказательства без секретов. В проекте заведены 13 тест-кейсов и регрессионный чек-лист; это отдельные документы, не автоматически запущенные тесты.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>17. Как выбираете тестовые данные? Объясните граничные значения и классы эквивалентности.</summary>
+          <div class="answer">
+            <p>Разбиваю входные значения на группы, которые система должна обрабатывать одинаково, и выбираю представителя из каждой. На границах проверяю значение ниже минимума, сам минимум, типовое значение, максимум и выше максимума. Для срока тарифа это можно оформить как 0, 1, обычный срок, 365 и 366 дней, сверяясь с действительными ограничениями. Для формата кода — валидная длина/алфавит и соседние невалидные варианты. Важно, чтобы callback не мог подменить срок тарифа произвольным числом.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>18. Что такое smoke, sanity и regression testing?</summary>
+          <div class="answer">
+            <p><strong>Smoke</strong> — быстрая проверка, что критичные функции сборки вообще доступны. <strong>Sanity</strong> — узкая проверка конкретного изменения/исправления. <strong>Regression</strong> — проверка, что изменение не сломало ранее работавшие сценарии. После исправления повторной активации я бы сделал sanity для того же кода, затем regression платежей, активации, продления и выдачи клиента.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>19. Чем severity отличается от priority?</summary>
+          <div class="answer">
+            <p><strong>Severity</strong> — насколько сильно дефект ломает систему или пользователя. <strong>Priority</strong> — насколько срочно его нужно исправить с учётом бизнеса, релиза и обходного пути. Например, ошибка в оплате может иметь высокие и severity, и priority; дефект редкого административного текста может иметь низкую severity, но более высокий priority перед важной кампанией.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>20. Как действуете, если получили расплывчатый баг-репорт «интернет не работает»?</summary>
+          <div class="answer">
+            <p>Сначала уточняю устройство/клиент, версию приложения, время, сеть, профиль, шаги и ожидаемый результат. Проверяю воспроизводимость и собираю безопасные диагностические данные. Затем локализую слои: импорт/параметры профиля, DNS, подключение к endpoint, TLS/SNI, серверный inbound и реальный запрос через туннель. Отдельно проверяю контрольную сеть или профиль, чтобы сузить область. Не объявляю root cause до подтверждения.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>21. Как тестировать восстановление из резервной копии?</summary>
+          <div class="answer">
+            <p>Фиксирую исходный backup и целевое окружение, восстанавливаю данные в правильном порядке, убеждаюсь, что импорт завершился без ошибки, сверяю схему и контрольные записи, затем запускаю приложение и проверяю health/API и критичный бизнес-сценарий. Баг проекта показал важность порядка: база должна быть восстановлена до запуска приложения, которое зависит от её схемы и данных. «Процесс запущен» не доказывает, что восстановление корректно.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>22. Как защищаете тестовые данные и секреты?</summary>
+          <div class="answer">
+            <p>Использую фиктивные/тестовые данные и секреты через переменные окружения или защищённое хранилище; не добавляю токены, пароли, UUID клиентов и полные ссылки подписок в Git, скриншоты или bug reports. В API-логах маскирую чувствительные заголовки/body. Для примеров использую вымышленные значения; если секрет попал в репозиторий, его нужно считать раскрытым и заменить, а не просто удалить из последнего коммита.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>23. Какие проверки автоматизированы, а какие сделаны как ручные сценарии?</summary>
+          <div class="answer">
+            <p>В репозитории есть Python-тесты на <code>unittest</code>, например конфигурацию, логику промокодов/активации, готовые клиентские записи и диагностику endpoint. Отдельно существуют 13 тест-кейсов и regression checklist для ручных/API/интеграционных сценариев. Я разделяю автоматизированный unit-тест, ручную проверку и исторически отмеченный результат; не называю весь набор кейсов автотестами и не выдаю историю за свежий прогон.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>24. Какой вывод вы сделали из кейса с L4-каскадом?</summary>
+          <div class="answer">
+            <p>Нельзя делать вывод о маршруте по одному Xray-конфигу backend. Входящая L4-переадресация может быть настроена отдельно правилами nftables: DNAT ведёт на backend, SNAT помогает обратному трафику. Я разделяю ingress, VPN backend и egress, проверяю live и persistent ruleset и отдельно подтверждаю клиентский end-to-end трафик. Счётчик NAT-правила показывает, что правило срабатывало, но сам по себе не доказывает успешный запрос конкретного клиента.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>25. Как вы проверите API endpoint с помощью Postman?</summary>
+          <div class="answer">
+            <p>Сначала использую test environment и переменные коллекции для base URL и фиктивных ID. Проверяю метод/путь, headers, Content-Type, body, коды ответа, response schema и побочные эффекты в БД. Добавляю позитивные и негативные случаи: невалидный JSON, отсутствие/неверный ключ, неизвестный товар, повтор того же callback. Секреты не помещаю в URL и не сохраняю в опубликованной коллекции. Для неидемпотентного вызова избегаю реального production-платежа.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>26. Что делать, если вы не знаете точный ответ на вопрос интервьюера?</summary>
+          <div class="answer">
+            <p>Честно обозначить границу знаний и рассказать, как проверил бы гипотезу: какие уровни/логи/метрики посмотрел бы, какие данные нужны, как отличил бы варианты. Например: «Не хочу угадывать причину. Сначала проверю доступность endpoint из контейнера, затем DNS и маршрут, а потом посмотрю логи сервиса и сопоставлю timestamp запроса». Для QA аккуратное рассуждение важнее уверенного, но неподтверждённого ответа.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>27. Какие группы HTTP status codes вы знаете?</summary>
+          <div class="answer">
+            <p><strong>2xx</strong> — запрос успешно обработан; <strong>3xx</strong> — требуется redirect/дополнительное действие; <strong>4xx</strong> — проблема запроса или доступа клиента (например, 400 malformed input, 401 нет/неверная аутентификация, 403 недостаточно прав, 404 ресурс не найден, 409 конфликт состояния); <strong>5xx</strong> — ошибка сервера или зависимости. Проверяю код вместе с телом ответа и фактическим side effect: 200 сам по себе не доказывает, что заказ обработан правильно.</p>
+          </div>
+        </details>
+        <details class="qa">
+          <summary>28. Как бы вы простым SQL запросом проверили количество заказов по статусам?</summary>
+          <div class="answer">
+            <p>Например: <code>SELECT status, COUNT(*) FROM orders GROUP BY status;</code>. Для проверки конкретного тестового заказа добавил бы фильтр по его обезличенному <code>public_id</code> или payment ID. В реальной среде использовал бы read-only доступ и не копировал персональные поля в отчёт. Запрос должен отвечать на вопрос теста, а не вытаскивать всю таблицу.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="cases">
+      <h2>Кейсы из проекта: причина → проверка → вывод</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Повторная активация / race condition</h3>
+          <p><strong>Проблема:</strong> два запроса могли проверить один и тот же доступный код раньше, чем он был помечен использованным.</p>
+          <p><strong>Проверка:</strong> отправить два параллельных запроса и проверить статус активации и количество созданных клиентов.</p>
+          <p><strong>Вывод:</strong> атомарно зарезервировать код перед provisioning; второй запрос не должен продолжать обработку.</p>
+        </article>
+        <article class="card">
+          <h3>Повреждённое тело payment/delivery callback</h3>
+          <p><strong>Проблема:</strong> некорректное JSON-тело не проходило ожидаемую обработку.</p>
+          <p><strong>Проверка:</strong> JSON и form payload отдельно; malformed body, неверная авторизация и валидный тестовый invoice.</p>
+          <p><strong>Вывод:</strong> явно обрабатывать Content-Type и ошибки разбора; не логировать секреты и сырое тело.</p>
+        </article>
+        <article class="card">
+          <h3>FSM перехватывал кнопку меню</h3>
+          <p><strong>Проблема:</strong> обработчик состояния ожидания принимал кнопку/команду меню за ввод значения.</p>
+          <p><strong>Проверка:</strong> начать форму ввода и нажать команду или основную кнопку; проверить сброс состояния и ожидающий экран.</p>
+          <p><strong>Вывод:</strong> тестировать переходы состояний вместе с навигацией, не только «счастливый путь» формы.</p>
+        </article>
+        <article class="card">
+          <h3>Bot container → panel API</h3>
+          <p><strong>Проблема:</strong> API доступен с хоста, но недоступен из контейнера по неверно разрешённому адресу.</p>
+          <p><strong>Проверка:</strong> запрос и DNS lookup выполнять внутри bot container; сопоставить host и container network path.</p>
+          <p><strong>Вывод:</strong> успешная проверка с хоста не заменяет проверку из сетевого пространства приложения.</p>
+        </article>
+        <article class="card">
+          <h3>Восстановление PostgreSQL</h3>
+          <p><strong>Проблема:</strong> приложение стартовало до импорта дампа или завершения проверки восстановления.</p>
+          <p><strong>Проверка:</strong> порядок операций, exit code импорта, схема/контрольные данные, затем запуск сервиса.</p>
+          <p><strong>Вывод:</strong> readiness и корректная последовательность важнее простого факта, что контейнер запущен.</p>
+        </article>
+        <article class="card">
+          <h3>Недостижимый endpoint в ссылке VPN</h3>
+          <p><strong>Проблема:</strong> новая ссылка указывала на внутренний loopback endpoint вместо доступной публичной точки.</p>
+          <p><strong>Проверка:</strong> сравнить listener, host override, host/port/SNI в ссылке и обновлённой подписке; проверить сетевую достижимость.</p>
+          <p><strong>Вывод:</strong> различать внутренний listen port и клиентский endpoint. Серверный TCP connect не равен подтверждению подключения с устройства клиента.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <h2>Мой порядок тестирования и диагностики</h2>
+      <ol class="check-list">
+        <li><strong>Уточнить требование и риск.</strong> Кто пользователь, что должно измениться, какие ошибки приводят к потере оплаты или подписки?</li>
+        <li><strong>Разложить поток на границы.</strong> Telegram → API → платёжный провайдер → БД → 3x-ui → ответ клиенту.</li>
+        <li><strong>Спроектировать данные.</strong> Позитивные, негативные и граничные значения; повторы и конкурентный запуск.</li>
+        <li><strong>Проверить API контракт.</strong> Method, path, headers, Content-Type, auth/signature, status code и response body.</li>
+        <li><strong>Проверить side effects.</strong> Заказ, статус, код, подписка/клиент; нет ли дубля и частично завершённого сценария.</li>
+        <li><strong>Собирать evidence.</strong> Timestamp, окружение/build, correlation/payment ID в обезличенном виде, логи и точные expected/actual.</li>
+        <li><strong>Подтвердить fix.</strong> Повторить шаги, затем провести регрессию зависимых потоков и отметить, что именно проверено.</li>
+      </ol>
+      <div class="callout">
+        <strong>Если «не работает» — локализуй, не угадывай:</strong> проверка hostname из контейнера → порт/маршрут → TLS/SNI → proxy → backend/API → состояние в БД → клиентский end-to-end сценарий. Каждый результат формулируй с границами доказательства.
+      </div>
+    </section>
+
+    <section id="honesty">
+      <h2>Границы утверждений на интервью</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Не смешивать артефакты и автотесты</h3>
+          <p>13 test-case документов — это тестовые сценарии; в проекте также есть отдельные Python unittest проверки. Не утверждай, что все сценарии исполняются автоматически, если нет соответствующего набора и runner.</p>
+        </article>
+        <article class="card">
+          <h3>Исторический статус не равен свежему прогону</h3>
+          <p>Некоторые статусы в документах взяты из истории проекта. Говори, где результат был ранее зафиксирован, а где лично запускал проверку недавно. Не называй незапущенный полный regression pass.</p>
+        </article>
+        <article class="card">
+          <h3>Проверка сервера не равна проверке клиента</h3>
+          <p>Открытый TCP-порт, HTTP 200 на health и успешный API-запрос подтверждают только свои слои. Утверждение «профиль работает» требует подходящей проверки VPN-клиентом до нужного ресурса.</p>
+        </article>
+        <article class="card">
+          <h3>Не обещать абсолютную безопасность</h3>
+          <p>Рассказывай о конкретных мерах и проверках, а не о «полной защите». Секреты/домены/адреса/клиентские данные и конфиги доступа не нужны для публичного интервью-кейса.</p>
+        </article>
+      </div>
+      <div class="callout warn">
+        В материалах проекта один симптом нестабильных подключений был отмечен как невоспроизведённый/неподтверждённый. Корректная формулировка — «причина не подтверждена, исправление не заявляю», а не выдуманный root cause.
+      </div>
+    </section>
+
+    <section id="sources">
+      <h2>Материалы для повторения</h2>
+      <ul>
+        <li><a href="xyz-vpn-bot-case-study.md">Кейс XYZ VPN Bot</a></li>
+        <li><a href="../checklists/regression.md">Регрессионный чек-лист</a></li>
+        <li><a href="https://github.com/matveeffffffff/matvpnbot/tree/main/bug-reports">8 оформленных баг-репортов</a></li>
+        <li><a href="https://github.com/matveeffffffff/matvpnbot/tree/main/test-cases">Тест-кейсы проекта</a></li>
+        <li><a href="../postman/xyz-vpn.postman_collection.json">Postman collection</a> — перед использованием настроить тестовое окружение и безопасные переменные.</li>
+        <li><a href="server-restore-case-study.md">Кейс восстановления сервера</a> · <a href="cascade-case-study.md">Кейс L4-каскада</a> · <a href="panel-access-hardening-case-study.md">Кейс маршрутизации панели</a></li>
+        <li><a href="index.html">Основная страница QA-портфолио</a></li>
+      </ul>
+      <p class="meta">Эта страница — учебная шпаргалка по материалам репозитория. Конкретные доступы, секреты, IP-адреса, рабочие домены и пользовательские данные намеренно не публикуются.</p>
+    </section>
+
+    <footer>XYZ VPN Bot · QA interview guide · Адаптируй ответы под личный опыт и фактически выполненные проверки.</footer>
+  </main>
+</div>
+<script>
+  const root = document.documentElement;
+  const themeToggle = document.getElementById("themeToggle");
+  const menuToggle = document.getElementById("menuToggle");
+  const nav = document.getElementById("siteNav");
+  const search = document.getElementById("qaSearch");
+  const questions = [...document.querySelectorAll(".qa")];
+  const count = document.getElementById("qaCount");
+  const expandAll = document.getElementById("expandAll");
+
+  themeToggle.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  });
+
+  menuToggle.addEventListener("click", () => {
+    const isOpen = nav.classList.toggle("open");
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+  });
+
+  nav.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLAnchorElement && window.matchMedia("(max-width: 820px)").matches) {
+      nav.classList.remove("open");
+      menuToggle.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  search.addEventListener("input", () => {
+    const query = search.value.trim().toLocaleLowerCase("ru");
+    let visible = 0;
+    for (const question of questions) {
+      const matches = question.textContent.toLocaleLowerCase("ru").includes(query);
+      question.hidden = !matches;
+      if (matches) visible += 1;
+    }
+    count.value = `${visible} из ${questions.length} вопросов`;
+  });
+
+  expandAll.addEventListener("click", () => {
+    const visibleQuestions = questions.filter((question) => !question.hidden);
+    const shouldOpen = visibleQuestions.some((question) => !question.open);
+    for (const question of visibleQuestions) question.open = shouldOpen;
+    expandAll.textContent = shouldOpen ? "Свернуть всё" : "Раскрыть всё";
+  });
+
+  count.value = `${questions.length} вопросов`;
+</script>
+</body>
+</html>

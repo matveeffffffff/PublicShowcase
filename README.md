@@ -16,6 +16,10 @@
 
 [Скачать резюме PDF](docs/resume.pdf) · [Открыть HTML-резюме](docs/resume.html) · [Live-портфолио](https://matveeffffffff.github.io/matvpnbot/)
 
+[Подготовка к QA-интервью по проекту](docs/qa-interview.html) — архитектура, Nginx, API/webhooks, Docker, PostgreSQL, QA-кейсы и вопросы с ответами.
+
+[QA Study Guide по ревью](docs/qa-study-guide.md) — что реализовано, как это работает и зачем: фиксы ревью, рефакторинг, e2e-тест панели, диагностика входного VPS.
+
 </div>
 
 ## Оглавление
