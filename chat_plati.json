@@ -17,11 +17,11 @@
               "endLineNumber": 1,
               "endColumn": 435
             },
-            "text": "ты сейчас подключен по ssh к root@YTA38886053 мождешь проверить по whoami, у меня есть админский функционал для бота в тг в папке matvpnbot который вызывается через телеграм по команде /admin мне нужно чтобы ты исключил оттуда ggsel со всеми вытекающими, вообще убрал удалив и ссылки, но оставь плати чтобы я мог генерировать ссылки прямо там, просматривать или их удалять, там уже такое есть, но работает не так как задумано до конца",
+            "text": "ты сейчас подключен по ssh к root@vps-hostname мождешь проверить по whoami, у меня есть админский функционал для бота в тг в папке matvpnbot который вызывается через телеграм по команде /admin мне нужно чтобы ты исключил оттуда ggsel со всеми вытекающими, вообще убрал удалив и ссылки, но оставь плати чтобы я мог генерировать ссылки прямо там, просматривать или их удалять, там уже такое есть, но работает не так как задумано до конца",
             "kind": "text"
           }
         ],
-        "text": "ты сейчас подключен по ssh к root@YTA38886053 мождешь проверить по whoami, у меня есть админский функционал для бота в тг в папке matvpnbot который вызывается через телеграм по команде /admin мне нужно чтобы ты исключил оттуда ggsel со всеми вытекающими, вообще убрал удалив и ссылки, но оставь плати чтобы я мог генерировать ссылки прямо там, просматривать или их удалять, там уже такое есть, но работает не так как задумано до конца"
+        "text": "ты сейчас подключен по ssh к root@vps-hostname мождешь проверить по whoami, у меня есть админский функционал для бота в тг в папке matvpnbot который вызывается через телеграм по команде /admin мне нужно чтобы ты исключил оттуда ggsel со всеми вытекающими, вообще убрал удалив и ссылки, но оставь плати чтобы я мог генерировать ссылки прямо там, просматривать или их удалять, там уже такое есть, но работает не так как задумано до конца"
       },
       "variableData": {
         "variables": []
@@ -157,7 +157,7 @@
             "label": "Built-In"
           },
           "resultDetails": {
-            "input": "{\n  \"message\": \"`whoami` показал `root`, но текущий каталог — локальная среда Copilot, не SSH-сессия на `YTA38886053`. Нашёл локальную папку проекта `/root/backup_restore/matvpnbot`; там уже есть незакоммиченные изменения. Где продолжать работу?\",\n  \"requestedSchema\": {\n    \"properties\": {\n      \"workspace\": {\n        \"type\": \"string\",\n        \"title\": \"Папка и режим работы\",\n        \"description\": \"Выберите точную папку и режим; прямой режим сохранит доступ к уже имеющимся незакоммиченным изменениям.\",\n        \"oneOf\": [\n          {\n            \"const\": \"Прямо в /root/backup_restore/matvpnbot, использовать существующие изменения\",\n            \"title\": \"Прямая работа в существующей папке\"\n          },\n          {\n            \"const\": \"Новый worktree из /root/backup_restore/matvpnbot, без незакоммиченных изменений\",\n            \"title\": \"Изолированный новый worktree\"\n          }\n        ],\n        \"default\": \"Прямо в /root/backup_restore/matvpnbot, использовать существующие изменения\"\n      }\n    }\n  }\n}",
+            "input": "{\n  \"message\": \"`whoami` показал `root`, но текущий каталог — локальная среда Copilot, не SSH-сессия на `vps-hostname`. Нашёл локальную папку проекта `/root/backup_restore/matvpnbot`; там уже есть незакоммиченные изменения. Где продолжать работу?\",\n  \"requestedSchema\": {\n    \"properties\": {\n      \"workspace\": {\n        \"type\": \"string\",\n        \"title\": \"Папка и режим работы\",\n        \"description\": \"Выберите точную папку и режим; прямой режим сохранит доступ к уже имеющимся незакоммиченным изменениям.\",\n        \"oneOf\": [\n          {\n            \"const\": \"Прямо в /root/backup_restore/matvpnbot, использовать существующие изменения\",\n            \"title\": \"Прямая работа в существующей папке\"\n          },\n          {\n            \"const\": \"Новый worktree из /root/backup_restore/matvpnbot, без незакоммиченных изменений\",\n            \"title\": \"Изолированный новый worktree\"\n          }\n        ],\n        \"default\": \"Прямо в /root/backup_restore/matvpnbot, использовать существующие изменения\"\n      }\n    }\n  }\n}",
             "inputLanguage": "json",
             "output": [
               {
@@ -216,7 +216,7 @@
           "answeredExternally": true,
           "autoReply": true,
           "message": {
-            "value": "`whoami` показал `root`, но текущий каталог — локальная среда Copilot, не SSH-сессия на `YTA38886053`. Нашёл локальную папку проекта `/root/backup_restore/matvpnbot`; там уже есть незакоммиченные изменения. Где продолжать работу?",
+            "value": "`whoami` показал `root`, но текущий каталог — локальная среда Copilot, не SSH-сессия на `vps-hostname`. Нашёл локальную папку проекта `/root/backup_restore/matvpnbot`; там уже есть незакоммиченные изменения. Где продолжать работу?",
             "isTrusted": false,
             "supportThemeIcons": false,
             "supportHtml": false,
@@ -236,7 +236,7 @@
         {
           "kind": "toolInvocationSerialized",
           "invocationMessage": {
-            "value": "Running `ssh -o BatchMode=yes -o ConnectTimeout=8 root@YTA38886053 whoami`",
+            "value": "Running `ssh -o BatchMode=yes -o ConnectTimeout=8 root@vps-hostname whoami`",
             "isTrusted": false,
             "supportThemeIcons": false,
             "supportHtml": false,
@@ -253,7 +253,7 @@
           "toolSpecificData": {
             "kind": "terminal",
             "commandLine": {
-              "original": "ssh -o BatchMode=yes -o ConnectTimeout=8 root@YTA38886053 whoami"
+              "original": "ssh -o BatchMode=yes -o ConnectTimeout=8 root@vps-hostname whoami"
             },
             "editable": false,
             "intention": "Verify identity on the requested SSH host",
@@ -291,7 +291,7 @@
           "reasoningDurationMs": 5388
         },
         {
-          "value": "`whoami` в текущей среде показал `root`, но это **не подтверждает**, что я подключён к `YTA38886053`. SSH-проверка остановилась из-за ошибки проверки ключа хоста; обходить её небезопасно. Файлы я не менял.\n\nНайдена локальная копия [matvpnbot](/root/backup_restore/matvpnbot), но в ней уже есть незакоммиченные изменения. Для продолжения нужен подтверждённый ключ хоста SSH и выбор, работать ли с этой папкой напрямую или отдельно.",
+          "value": "`whoami` в текущей среде показал `root`, но это **не подтверждает**, что я подключён к `vps-hostname`. SSH-проверка остановилась из-за ошибки проверки ключа хоста; обходить её небезопасно. Файлы я не менял.\n\nНайдена локальная копия [matvpnbot](/root/backup_restore/matvpnbot), но в ней уже есть незакоммиченные изменения. Для продолжения нужен подтверждённый ключ хоста SSH и выбор, работать ли с этой папкой напрямую или отдельно.",
           "isTrusted": false,
           "supportThemeIcons": false,
           "supportHtml": false
@@ -390,11 +390,11 @@
               "endLineNumber": 1,
               "endColumn": 105
             },
-            "text": "с этой папкой напрямую ключ хоста можешь глянуть прописав root@YTA38886053:~# cat ~/.ssh/authorized_keys",
+            "text": "с этой папкой напрямую ключ хоста можешь глянуть прописав root@vps-hostname:~# cat ~/.ssh/authorized_keys",
             "kind": "text"
           }
         ],
-        "text": "с этой папкой напрямую ключ хоста можешь глянуть прописав root@YTA38886053:~# cat ~/.ssh/authorized_keys"
+        "text": "с этой папкой напрямую ключ хоста можешь глянуть прописав root@vps-hostname:~# cat ~/.ssh/authorized_keys"
       },
       "variableData": {
         "variables": []
@@ -749,10 +749,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -805,10 +805,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -861,10 +861,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/db.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/db.py",
                   "path": "/root/backup_restore/matvpnbot/app/db.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -917,10 +917,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/config.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/config.py",
                   "path": "/root/backup_restore/matvpnbot/app/config.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1060,10 +1060,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1116,10 +1116,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1172,10 +1172,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/gen_ready_keys.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/gen_ready_keys.py",
                   "path": "/root/backup_restore/matvpnbot/app/gen_ready_keys.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1228,10 +1228,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/example.env",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/example.env",
                   "path": "/root/backup_restore/matvpnbot/example.env",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1401,10 +1401,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/xui.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/xui.py",
                   "path": "/root/backup_restore/matvpnbot/app/xui.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1457,10 +1457,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/tests/test_digiseller.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/tests/test_digiseller.py",
                   "path": "/root/backup_restore/matvpnbot/tests/test_digiseller.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1513,10 +1513,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/tests/test_config.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/tests/test_config.py",
                   "path": "/root/backup_restore/matvpnbot/tests/test_config.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1569,10 +1569,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1633,10 +1633,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1689,10 +1689,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
                   "path": "/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1745,10 +1745,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/gen_pool.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/gen_pool.py",
                   "path": "/root/backup_restore/matvpnbot/gen_pool.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1840,10 +1840,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/config.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/config.py",
                   "path": "/root/backup_restore/matvpnbot/app/config.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1896,10 +1896,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "path": "/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -1966,10 +1966,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2022,10 +2022,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2078,10 +2078,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2134,10 +2134,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2267,7 +2267,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2394,10 +2394,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2450,10 +2450,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2506,10 +2506,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/app/main.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/app/main.py",
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2552,7 +2552,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2628,7 +2628,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/xui.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2704,7 +2704,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/config.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               },
               {
@@ -2712,7 +2712,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/db.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               },
               {
@@ -2720,7 +2720,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/example.env",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               },
               {
@@ -2728,7 +2728,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/gen_ready_keys.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2903,7 +2903,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/app/main.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -2989,10 +2989,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "path": "/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -3045,10 +3045,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "path": "/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -3101,10 +3101,10 @@
               {
                 "uri": {
                   "$mid": 1,
-                  "external": "vscode-remote://ssh-remote%2B45.13.226.193/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
+                  "external": "vscode-remote://ssh-remote%2B203.0.113.10/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
                   "path": "/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -3147,7 +3147,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/postman/xyz-vpn.postman_collection.json",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
@@ -3223,7 +3223,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/tests/test_promo_codes.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               },
               {
@@ -3231,7 +3231,7 @@
                   "$mid": 1,
                   "path": "/root/backup_restore/matvpnbot/gen_pool.py",
                   "scheme": "vscode-remote",
-                  "authority": "ssh-remote+45.13.226.193"
+                  "authority": "ssh-remote+203.0.113.10"
                 }
               }
             ]
