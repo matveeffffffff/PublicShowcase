@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from os import getenv
@@ -33,6 +34,19 @@ class L4HealthCheck:
     server_name: str
 
 
+@dataclass(frozen=True)
+class EdgeCheckSsh:
+    host: str
+    user: str
+    key_file: str
+    known_hosts_file: str
+    timeout_seconds: int
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.host)
+
+
 def load_l4_health_checks() -> list[L4HealthCheck]:
     raw = env("L4_HEALTH_CHECKS_JSON", "[]").strip()
     try:
@@ -57,6 +71,28 @@ def load_l4_health_checks() -> list[L4HealthCheck]:
             raise RuntimeError(f"L4_HEALTH_CHECKS_JSON entry {index + 1} is incomplete or out of range")
         checks.append(L4HealthCheck(name, host, port, server_name))
     return checks
+
+
+def load_edge_check_ssh() -> EdgeCheckSsh:
+    host = env("EDGE_CHECK_SSH_HOST", "").strip()
+    user = env("EDGE_CHECK_SSH_USER", "edge-check").strip()
+    key_file = env("EDGE_CHECK_SSH_KEY_FILE", "/run/secrets/edge-check-key").strip()
+    known_hosts_file = env(
+        "EDGE_CHECK_SSH_KNOWN_HOSTS_FILE",
+        "/run/secrets/edge-check-known-hosts",
+    ).strip()
+    timeout_seconds = env_int("EDGE_CHECK_TIMEOUT_SECONDS", 900)
+
+    if host and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}", host):
+        raise RuntimeError("EDGE_CHECK_SSH_HOST must be a hostname or IPv4 address")
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
+        raise RuntimeError("EDGE_CHECK_SSH_USER is invalid")
+    if not Path(key_file).is_absolute() or not Path(known_hosts_file).is_absolute():
+        raise RuntimeError("Edge-check SSH key and known_hosts paths must be absolute")
+    if not 60 <= timeout_seconds <= 900:
+        raise RuntimeError("EDGE_CHECK_TIMEOUT_SECONDS must be between 60 and 900")
+
+    return EdgeCheckSsh(host, user, key_file, known_hosts_file, timeout_seconds)
 
 
 def env_product_days(name: str) -> dict[int, int]:
@@ -219,6 +255,7 @@ class Settings:
     target_protocols: set[str]
     auto_attach_all_enabled: bool
     l4_health_checks: list[L4HealthCheck]
+    edge_check_ssh: EdgeCheckSsh
     plans: list[Plan]
     router_plans: list[Plan]
     test_plans: list[Plan]
@@ -289,6 +326,7 @@ def load_settings() -> Settings:
         target_protocols=protocols,
         auto_attach_all_enabled=env_bool("AUTO_ATTACH_ALL_ENABLED", True),
         l4_health_checks=load_l4_health_checks(),
+        edge_check_ssh=load_edge_check_ssh(),
         plans=plans,
         router_plans=router_plans,
         test_plans=load_test_plans(),

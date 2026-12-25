@@ -8,6 +8,9 @@ from urllib.parse import quote, urlsplit, urlunsplit
 import httpx
 
 
+REQUEST_TIMEOUT_SECONDS = 20.0
+
+
 class XUIError(RuntimeError):
     pass
 
@@ -18,7 +21,7 @@ class XUIClient:
         self.token = token
         self.sub_uri = sub_uri.rstrip("/")
         self.client = httpx.AsyncClient(
-            timeout=httpx.Timeout(20.0),
+            timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS),
             follow_redirects=True,
             headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         )
@@ -26,19 +29,46 @@ class XUIClient:
     async def close(self):
         await self.client.aclose()
 
-    async def _request(self, method: str, path: str, **kwargs: Any) -> dict:
-        r = await self.client.request(method, f"{self.base_url}{path}", **kwargs)
+    @staticmethod
+    def _decode_response(response: httpx.Response) -> dict:
         try:
-            data = r.json()
-        except ValueError:
-            redirects = " -> ".join(str(item.status_code) for item in r.history)
+            data = response.json()
+        except ValueError as exc:
+            redirects = " -> ".join(str(item.status_code) for item in response.history)
             redirect_info = f", redirects={redirects}" if redirects else ""
             raise XUIError(
-                f"3x-ui returned HTTP {r.status_code} at {r.url}{redirect_info}: {r.text[:500]}"
-            )
-        if r.status_code >= 400 or not data.get("success", False):
-            raise XUIError(data.get("msg") or f"3x-ui returned HTTP {r.status_code}")
+                f"3x-ui returned HTTP {response.status_code} at {response.url}{redirect_info}: "
+                f"{response.text[:500]}"
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise XUIError(f"3x-ui returned an invalid JSON object at {response.url}")
+
+        if response.status_code >= 400 or not data.get("success", False):
+            message = data.get("msg")
+            raise XUIError(str(message) if message else f"3x-ui returned HTTP {response.status_code}")
+
         return data
+
+    async def _request(self, method: str, path: str, **kwargs: Any) -> dict:
+        response = await self.client.request(method, f"{self.base_url}{path}", **kwargs)
+        return self._decode_response(response)
+
+    @staticmethod
+    def _inbound_clients(inbound: dict) -> list[dict]:
+        settings = inbound.get("settings") or {}
+        if isinstance(settings, str):
+            try:
+                settings = json.loads(settings)
+            except json.JSONDecodeError:
+                return []
+        if not isinstance(settings, dict):
+            return []
+
+        clients = settings.get("clients") or []
+        if not isinstance(clients, list):
+            return []
+        return [client for client in clients if isinstance(client, dict)]
 
     async def list_inbounds(self) -> list[dict]:
         data = await self._request("GET", "/panel/api/inbounds/list")
@@ -58,17 +88,8 @@ class XUIClient:
     async def list_ready_clients(self) -> list[dict]:
         clients: dict[str, dict] = {}
         for inbound in await self.list_inbounds():
-            settings = inbound.get("settings") or {}
-            if isinstance(settings, str):
-                try:
-                    settings = json.loads(settings)
-                except json.JSONDecodeError:
-                    continue
             inbound_id = inbound.get("id")
-            inbound_clients = settings.get("clients") if isinstance(settings, dict) else None
-            for client in inbound_clients or []:
-                if not isinstance(client, dict):
-                    continue
+            for client in self._inbound_clients(inbound):
                 email = str(client.get("email") or "")
                 if not email.startswith("ready-"):
                     continue
@@ -184,16 +205,7 @@ class XUIClient:
 
         identifier = identifier.strip()
         for inbound in await self.list_inbounds():
-            settings = inbound.get("settings") or {}
-            if isinstance(settings, str):
-                try:
-                    settings = json.loads(settings)
-                except json.JSONDecodeError:
-                    continue
-            clients = settings.get("clients") if isinstance(settings, dict) else None
-            for candidate in clients or []:
-                if not isinstance(candidate, dict):
-                    continue
+            for candidate in self._inbound_clients(inbound):
                 if identifier in {str(candidate.get("email") or ""), str(candidate.get("subId") or "")}:
                     return {"client": candidate, "inboundIds": [inbound.get("id")]}
         return None

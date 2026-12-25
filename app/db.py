@@ -190,8 +190,10 @@ async def get_or_create_user(session: AsyncSession, tg_id: int, username: str | 
         user = User(tg_id=tg_id, username=username, first_name=first_name)
         session.add(user)
     else:
-        user.username = username
-        user.first_name = first_name
+        if username is not None:
+            user.username = username
+        if first_name is not None:
+            user.first_name = first_name
     await session.commit()
     await session.refresh(user)
     return user

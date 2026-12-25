@@ -9,7 +9,6 @@ import io
 import json
 import logging
 import secrets
-import site
 import string
 import uuid
 import base64
@@ -19,7 +18,6 @@ from pathlib import Path
 
 import httpx
 
-site.addsitedir(str(Path(__file__).resolve().parent.parent / ".venv" / "Lib" / "site-packages"))
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram import BaseMiddleware
@@ -89,6 +87,7 @@ from .server_health import (
     format_mtr_result,
     probe_mtr_endpoint,
     probe_tls_endpoint,
+    run_edge_check_ssh,
 )
 from .xui import XUIClient, XUIError, ms
 
@@ -129,6 +128,7 @@ smerch = (
 engine = None
 Session = None
 payment_lock = asyncio.Lock()
+edge_check_lock = asyncio.Lock()
 reminder_task = None
 
 USER_COMMANDS = [
@@ -250,6 +250,7 @@ def admin_main_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📊 Статистика", callback_data="adm2:stats")],
         [InlineKeyboardButton(text="🖥 Проверить серверы", callback_data="adm2:servers:check")],
+        [InlineKeyboardButton(text="🧪 Диагностика входного VPS", callback_data="adm2:edge:check")],
         [InlineKeyboardButton(text="🚨 Подозрения на роутеры", callback_data="adm2:router:alerts")],
         [InlineKeyboardButton(text="🚫 Заблокировать пользователя", callback_data="adm2:block")],
         [InlineKeyboardButton(text="✅ Разблокировать пользователя", callback_data="adm2:unblock")],
@@ -400,32 +401,6 @@ def expiry_reminder_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="🔄 Продлить подписку", callback_data="purchase:renew")],
         ]
     )
-
-
-ROUTING_RULE = (
-    "happ://routing/add/eyJSb3V0ZU9yZGVyIjoiYmxvY2stcHJveHktZGlyZWN0IiwiVXNlQ2h1bmtGaWxlcyI6dHJ1ZSwiR2Vvc2l0ZVVybCI6Imh0dHBzOlwvXC9jZG4uanNkZWxpdnIubmV0XC9naFwvaHlkcmFwb25pcXVlXC9yb3Njb212cG4tZ2Vvc2l0ZUAyMDI2MDQxNTIyMzVcL3JlbGVhc2VcL2dlb3NpdGUuZGF0IiwiR2VvSXBVcmwiOiJodHRwczpcL1wvY2RuLmpzZGVsaXZyLm5ldFwvZ2hcL2h5ZHJhcG9uaXF1ZVwvcm9zY29tdnBuLWdlb2lwQDIwMjYwOTIzMDgzMFwvcmVsZWFzZVwvZ2VvaXAuZGF0IiwiUHJveHlJcCI6W10sIkJsb2NrSXAiOltdLCJOYW1lIjoiUm9zY29tVlBOIiwiRG9tYWluU3RyYXRlZ3kiOiJJUElmTm9uTWF0Y2giLCJSZW1vdGVETlNEb21haW4iOiJodHRwczpcL1wvOC44LjguOFwvZG5zLXF1ZXJ5IiwiUmVtb3RlRE5TSXAiOiI4LjguOC44IiwiRG9tZXN0aWNETlNUeXBlIjoiRG9IIiwiRG9tZXN0aWNETlNEb21haW4iOiJodHRwczpcL1wvNzcuODguOC44XC9kbnMtcXVlcnkiLCJSZW1vdGVETlNUeXBlIjoiRG9IIiwiUHJveHlTaXRlcyI6WyJnZW9zaXRlOmdvb2dsZS1wbGF5IiwiZ2Vvc2l0ZTpnaXRodWIiLCJnZW9zaXRlOnR3aXRjaC1hZHMiLCJnZW9zaXRlOnlvdXR1YmUiLCJnZW9zaXRlOnlvdXR1YmUiLCJnZW9zaXRlOnRlbGVncmFtIl0sIkZha2VEbnMiOmZhbHNlLCJEbnNIb3N0cyI6eyJsa2ZsMi5uYWxvZy5ydSI6IjIxMy4yNC42NC4xNzUiLCJsa25wZC5uYWxvZy5ydSI6IjIxMy4yNC42NC4xNzUiLCJsa25wZC5uYWxvZy5ydSI6IjIxMy4yNC42NC4xODEifSwiRGlyZWN0U2l0ZXMiOlsiZ2Vvc2l0ZTpwcml2YXRlIiwiZ2Vvc2l0ZTpjYXRlZ29yeS1ydSIsImdlb3NpdGU6d2hpdGVsaXN0IiwiZ2Vvc2l0ZTptaWNyb3NvZnQiLCJQcm94eVNpdGVzIjpbImdlb3NpdGU6d2luLXNweSIsImdlb3NpdGU6dG9ycmVudCIsImdlb3NpdGU6Y2F0ZWdvcnktYWRzIl0sIkRpcmVjdElwIjpbImdlb2lwOnByaXZhdGUiLCJnZW9pcDpk aXJlY3QiXSwiQmxvY2tTaXRlcyI6WyJnZW9zaXRlOndpbi1zcHkiLCJnZW9zaXRlOnRvcnJlbnQiLCJnZW9zaXRlOmNhdGVnb3J5LWFkcyJdLCJMYXN0VXBkYXRlZCI6MTc5MDE1MjMxMywiR2xvYmFsUHJveHkiOnRydWUsIkRvbWVzdGljRE5TSXAiOiI3Ny44OC44LjgifQ=="
-)
-
-
-ROUTING_RULE = (
-    "happ://routing/add/eyJSb3V0ZU9yZGVyIjoiYmxvY2stcHJveHktZGlyZWN0IiwiVXNlQ2h1bmtGaWxlcyI6dHJ1ZSwiR2Vvc2l0ZVVybCI6Imh0dHBzOlwvXC9jZG4uanNkZWxpdnIubmV0XC9naFwvaHlkcmFwb25pcXVlXC9yb3Njb212cG4tZ2Vvc2l0ZUAyMDI2MDQxNTIyMzVcL3JlbGVhc2VcL2dlb3NpdGUuZGF0IiwiR2VvcGlVcmwiOiJodHRwczpcL1wvY2RuLmpzZGVsaXZyLm5ldFwvZ2hcL2h5ZHJhcG9uaXF1ZVwvcm9zY29tdnBuLWdlb2lwQDIwMjYwOTIzMDgzMFwvcmVsZWFzZVwvZ2VvaXAuZGF0IiwiUHJveHlJcCI6W10sIkJsb2NrSXAiOltdLCJOYW1lIjoiUm9zY29tVlBOIiwiRG9tYWluU3RyYXRlZ3kiOiJJUElmTm9uTWF0Y2giLCJSZW1vdGVETlNEb21haW4iOiJodHRwczpcL1wvOC44LjguOFwvZG5zLXF1ZXJ5IiwiUmVtb3RlRE5TSXAiOiI4LjguOC44IiwiRG9tZXN0aWNETlNUeXBlIjoiRG9IIiwiRG9tZXN0aWNETlNEb21haW4iOiJodHRwczpcL1wvNzcuODguOC44XC9kbnMtcXVlcnkiLCJSZW1vdGVETlNUeXBlIjoiRG9IIiwiUHJveHlTaXRlcyI6WyJnZW9zaXRlOmdvb2dsZS1wbGF5IiwiZ2Vvc2l0ZTpnaXRodWIiLCJnZW9zaXRlOnR3aXRjaC1hZHMiLCJnZW9zaXRlOnlvdXR1YmUiLCJnZW9zaXRlOnRlbGVncmFtIl0sIkZha2VEbnMiOmZhbHNlLCJEbnNIb3N0cyI6eyJsa2ZsMi5uYWxvZy5ydSI6IjIxMy4yNC42NC4xNzUiLCJsa25wZC5uYWxvZy5ydSI6IjIxMy4yNC42NC4xODEifSwiRGlyZWN0U2l0ZXMiOlsiZ2Vvc2l0ZTpwcml2YXRlIiwiZ2Vvc2l0ZTpjYXRlZ29yeS1ydSIsImdlb3NpdGU6d2hpdGVsaXN0IiwiZ2Vvc2l0ZTptaWNyb3NvZnQiLCJnZW9zaXRlOmFwcGxlIiwiZ2Vvc2l0ZTplcGljZ2FtZXMiLCJnZW9zaXRlOnJpb3QiLCJnZW9zaXRlOmVzY2FwZWZyb210YXJrb3YiLCJnZW9zaXRlOnN0ZWFtIiwiZ2Vvc2l0ZTp0d2l0Y2giLCJnZW9zaXRlOnBpbnRlcmVzdCIsImdlb3NpdGU6ZmFjZWl0Il0sIkRpcmVjdElwIjpbImdlb2lwOnByaXZhdGUiLCJnZW9pcDpk aXJlY3QiXSwiQmxvY2tTaXRlcyI6WyJnZW9zaXRlOndpbi1zcHkiLCJnZW9zaXRlOnRvcnJlbnQiLCJnZW9zaXRlOmNhdGVnb3J5LWFkcyJdLCJMYXN0VXBkYXRlZCI6MTc5MDE1MjMxMywiR2xvYmFsUHJveHkiOnRydWUsIkRvbWVzdGljRE5TSXAiOiI3Ny44OC44LjgifQ=="
-)
-
-
-
-
-INCY_ROUTING_RULE = (
-    "incy://routing/onadd/eyJOYW1lIjoiUm9zY29tVlBOIFdoaXRlbGlzdCIsIkdsb2JhbFByb3h5IjoidHJ1ZSIsIlVzZUNodW5rRmlsZXMiOiJ0cnVlIiwiUmVtb3RlRG5zIjoiOC44LjguOCIsIkRvbWVzdGljRG5zIjoiNzcuODguOC44IiwiUmVtb3RlRE5TVHlwZSI6IkRvSCIsIlJlbW90ZUROU0RvbWFpbiI6Imh0dHBzOi8vOC44LjguOC9kbnMtcXVlcnkiLCJSZW1vdGVETlNJUCI6IjguOC44LjgiLCJEb21lc3RpY0ROU1R5cGUiOiJEb0giLCJEb21lc3RpY0ROU0RvbWFpbiI6Imh0dHBzOi8vNzcuODguOC44L2Rucy1xdWVyeSIsIkRvbWVzdGljRE5TSVAiOiI3Ny44OC44LjgiLCJHZW9pcHVybCI6Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9naC9oeWRyYXBv bmlxdWUvcm9zY29tdnBuLWdlb2lwL3JlbGVhc2UvZ2VvaXAuZGF0IiwiR2Vvc2l0ZXVybCI6Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9naC9oeWRyYXBv bmlxdWUvcm9zY29tdnBuLWdlb3NpdGUvcmVsZWFzZS9nZW9zaXRlLmRhdCIsIkxhc3RVcGRhdGVkIjoiMTc5MDMyNjAxNiIsIkRuc0hvc3RzIjp7ImxrZmwyLm5hbG9nLnJ1IjoiMjEzLjI0LjY0LjE3NSIsImxrbnBkLm5hbG9nLnJ1IjoiMjEzLjI0LjY0LjE4MSJ9LCJSb3V0ZU9yZGVyIjoiYmxvY2stcHJveHktZGlyZWN0IiwiRGlyZWN0U2l0ZXMiOlsiZ2Vvc2l0ZTpwcml2YXRlIiwiZ2Vvc2l0ZTp3aGl0ZWxpc3QiXSwiRGlyZWN0SXAiOlsiZ2VvaXA6cHJpdmF0ZSIsImdlb2lwOndoaXRlbGlzdCJdLCJQcm94eVNpdGVzIjpbXSwiUHJveHlJcCI6W10sIkJsb2NrU2l0ZXMiOlsiZ2Vvc2l0ZTp3aW4tc3B5IiwiZ2Vvc2l0ZTp0b3JyZW50IiwiZ2Vvc2l0ZTpjYXRlZ29yeS1hZHMiXSwiQmxvY2tJcCI6W10sIkRvbWFpblN0cmF0ZWd5IjoiSVBJZk5vbk1hdGNoIiwiRmFrZUROUyI6ImZhbHNlIn0K"
-)
-
-
-
-
-
-
-
-
-
 
 
 ROUTING_RULE_DATA = {
@@ -656,12 +631,12 @@ async def cmd_activate(message: Message):
         "Формат: <code>XYZ-XXXXXXXX</code>"
     )
 MENU_BUTTONS = {
-    "🛒 Оплатить подписку",
-    "Trial подписка 🎁",
+    "💳 Оплатить подписку",
+    "Trial подписка🪐",
     "👤 Моя подписка",
     "💬 Поддержка",
     "ℹ️ Информация",
-    "📡 Telegram-прокси",
+    "📢 Telegram-прокси",
 }
 
 
@@ -997,6 +972,13 @@ def admin_server_health_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def admin_edge_check_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔄 Проверить ещё раз", callback_data="adm2:edge:check")],
+        [InlineKeyboardButton(text="⬅ Назад", callback_data="adm2:menu")],
+    ])
+
+
 def format_health_age(seconds: int) -> str:
     if seconds < 60:
         return f"{seconds} сек. назад"
@@ -1251,6 +1233,67 @@ async def cb_adm2_servers_check(call: CallbackQuery):
         )
     lines.insert(1, "Итог: " + ("⚠️ есть предупреждения" if has_warning else "✅ критичных проблем не найдено"))
     await call.message.edit_text("\n".join(lines), reply_markup=admin_server_health_kb())
+
+
+@router.callback_query(F.data == "adm2:edge:check")
+async def cb_adm2_edge_check(call: CallbackQuery):
+    if call.from_user.id not in settings.admin_ids:
+        await call.answer("Нет доступа", show_alert=True)
+        return
+    if not settings.edge_check_ssh.enabled:
+        await call.answer("Удалённая проверка не настроена", show_alert=True)
+        return
+    if edge_check_lock.locked():
+        await call.answer("Проверка уже выполняется", show_alert=True)
+        return
+    if call.message is None:
+        await call.answer("Сообщение админ-панели недоступно", show_alert=True)
+        return
+
+    async with edge_check_lock:
+        await call.answer("Запускаю диагностику входного VPS...")
+        await call.message.edit_text(
+            "🧪 <b>Диагностика входного VPS</b>\n"
+            "Собираю системные счётчики и выполняю ICMP/TCP MTR. "
+            "Проверка может занять несколько минут.",
+            reply_markup=admin_edge_check_kb(),
+        )
+        ssh = settings.edge_check_ssh
+        result = await run_edge_check_ssh(
+            ssh.host,
+            ssh.user,
+            ssh.key_file,
+            ssh.known_hosts_file,
+            timeout=ssh.timeout_seconds,
+        )
+        if not result["ok"]:
+            await call.message.edit_text(
+                "🔴 <b>Не удалось выполнить диагностику</b>\n"
+                f"<code>{html.escape(str(result.get('error') or 'неизвестная ошибка'))}</code>",
+                reply_markup=admin_edge_check_kb(),
+            )
+            return
+
+        report = str(result.get("output") or "")
+        if not report.strip():
+            await call.message.edit_text(
+                "🔴 <b>Скрипт завершился без отчёта</b>",
+                reply_markup=admin_edge_check_kb(),
+            )
+            return
+
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        await call.message.answer_document(
+            BufferedInputFile(
+                report.encode("utf-8"),
+                filename=f"edge-check-{timestamp}.log",
+            ),
+            caption="Отчёт диагностики входного VPS",
+        )
+        await call.message.edit_text(
+            "✅ <b>Диагностика завершена</b>\nПолный отчёт приложен файлом.",
+            reply_markup=admin_edge_check_kb(),
+        )
 
 
 def router_alert_keyboard(alert: RouterAlert) -> InlineKeyboardMarkup:
@@ -2590,8 +2633,12 @@ async def send_subscription(tg_id: int):
         blocks.append(block)
     text = "<b>💎 Ваши активные подписки</b>\n\n" + "\n\n".join(blocks)
     text += (
-        "\n\n🔥 <b>Быстрый импорт</b>\n"
-        "Нажмите на нужный QR подписки ниже, чтобы открыть его и моментально импортировать подписку в Happ или INCY."
+        "\n\n📲 <b>Как добавить подписку в Happ или INCY</b>\n"
+        "1. Если Telegram открыт на другом устройстве, нажмите кнопку <b>«Показать QR подписки N»</b> у нужной подписки, "
+        "отсканируйте QR-код в Happ или INCY и подтвердите импорт.\n"
+        "2. Если Telegram и VPN-клиент на одном устройстве, скопируйте ссылку из карточки подписки. "
+        "В Happ или INCY выберите добавление подписки по ссылке, вставьте её и сохраните.\n"
+        "Номер подписки на QR-кнопке должен совпадать с номером нужной подписки."
     )
     qr_buttons.append([InlineKeyboardButton(text="🧭 Маршрутизация", callback_data="info:routing")])
     keyboard = InlineKeyboardMarkup(inline_keyboard=qr_buttons)
@@ -2600,114 +2647,6 @@ async def send_subscription(tg_id: int):
 
 def generate_qr_code_bytes(url: str, bg_template_path: str = "qr_template.png") -> bytes:
     return generate_qr_png(url)
-
-    import qrcode
-    from PIL import Image, ImageDraw, ImageFont
-
-    canvas_size = 1024
-    qr_left = qr_top = 188
-    qr_size = 648
-    center = (512, 512)
-    circle_radius = 106
-    # Keep the output as one clean QR code. The SVG contributes styling values,
-    # not a raster background; the optional argument remains for API compatibility.
-    del bg_template_path
-    template = Image.new("RGBA", (canvas_size, canvas_size), (255, 255, 255, 255))
-    qr = qrcode.QRCode(version=None, box_size=1, border=0, error_correction=qrcode.constants.ERROR_CORRECT_H)
-    qr.add_data(url)
-    qr.make(fit=True)
-    modules = qr.get_matrix()
-    module_count = len(modules)
-    cell = qr_size / module_count
-    draw = ImageDraw.Draw(template, "RGBA")
-
-    def gradient_color(canvas_x: float) -> tuple[int, int, int, int]:
-        ratio = max(0.0, min(1.0, (canvas_x - qr_left) / qr_size))
-        if ratio <= 0.5:
-            start, end, local = (0, 51, 255), (122, 0, 255), ratio * 2
-        else:
-            start, end, local = (122, 0, 255), (139, 0, 139), (ratio - 0.5) * 2
-        return tuple(round(start[i] + (end[i] - start[i]) * local) for i in range(3)) + (255,)
-
-    def overlaps_center(left: float, top: float, right: float, bottom: float) -> bool:
-        closest_x = max(left, min(center[0], right))
-        closest_y = max(top, min(center[1], bottom))
-        return (closest_x - center[0]) ** 2 + (closest_y - center[1]) ** 2 < circle_radius ** 2
-
-    def rounded_box(left: float, top: float, right: float, bottom: float, radius: float, fill):
-        draw.rounded_rectangle((round(left), round(top), round(right), round(bottom)), radius=round(radius), fill=fill)
-
-    finder_matrix_origins = ((0, 0), (module_count - 7, 0), (0, module_count - 7))
-    finder_cells = {(x, y) for origin_x, origin_y in finder_matrix_origins for y in range(origin_y, origin_y + 7) for x in range(origin_x, origin_x + 7)}
-    for y, row in enumerate(modules):
-        for x, enabled in enumerate(row):
-            if not enabled or (x, y) in finder_cells:
-                continue
-            left = qr_left + x * cell + 0.5
-            top = qr_top + y * cell + 0.5
-            right = qr_left + (x + 1) * cell - 0.5
-            bottom = qr_top + (y + 1) * cell - 0.5
-            if not overlaps_center(left, top, right, bottom):
-                rounded_box(left, top, right, bottom, 3, gradient_color((left + right) / 2))
-
-    finder_canvas_origins = ((qr_left, qr_top), (qr_left + qr_size - 126, qr_top), (qr_left, qr_top + qr_size - 126))
-    for left, top in finder_canvas_origins:
-        color = gradient_color(left + 63)
-        rounded_box(left, top, left + 126, top + 126, 16, color)
-        rounded_box(left + 18, top + 18, left + 108, top + 108, 12, (255, 255, 255, 255))
-        rounded_box(left + 36, top + 36, left + 90, top + 90, 8, color)
-
-    logo = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
-    logo_draw = ImageDraw.Draw(logo, "RGBA")
-    logo_draw.ellipse(
-        (center[0] - circle_radius, center[1] - circle_radius,
-         center[0] + circle_radius, center[1] + circle_radius),
-        fill=(17, 22, 37, 255),
-    )
-
-    def font(path: str, size: int):
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            return ImageFont.load_default()
-
-    bold = "C:/Windows/Fonts/arialbd.ttf"
-    italic = "C:/Windows/Fonts/ariali.ttf"
-    xyz_font = font(bold, 52)
-    vpn_font = font(italic, 25)
-    line_font = font(bold, 16)
-    small_font = font(italic, 13)
-
-    def gradient_text(text: str, position: tuple[int, int], text_font, colors: tuple[tuple[int, int, int], tuple[int, int, int]], anchor: str = "la"):
-        mask = Image.new("L", (canvas_size, canvas_size), 0)
-        mask_draw = ImageDraw.Draw(mask)
-        mask_draw.text(position, text, font=text_font, anchor=anchor, fill=255)
-        gradient = Image.new("RGBA", (canvas_size, canvas_size))
-        gradient_pixels = gradient.load()
-        for x in range(canvas_size):
-            ratio = x / max(1, canvas_size - 1)
-            color = tuple(round(colors[0][i] + (colors[1][i] - colors[0][i]) * ratio) for i in range(3)) + (255,)
-            for y in range(canvas_size):
-                gradient_pixels[x, y] = color
-        logo.alpha_composite(Image.composite(gradient, Image.new("RGBA", gradient.size), mask))
-
-    logo_draw.text((488, 466), "XYZ", font=xyz_font, anchor="mm", fill=(255, 255, 255, 255))
-    gradient_text("VPN", (555, 443), vpn_font, ((147, 51, 234), (255, 128, 32)), anchor="mm")
-
-    label = "VLESS / XRAY"
-    label_width = logo_draw.textlength(label, font=line_font)
-    label_x = center[0] - label_width / 2
-    logo_draw.text((label_x, 520), "VLESS", font=line_font, fill=(147, 51, 234, 255))
-    label_x += logo_draw.textlength("VLESS", font=line_font)
-    logo_draw.text((label_x, 520), " / ", font=line_font, fill=(255, 255, 255, 255))
-    label_x += logo_draw.textlength(" / ", font=line_font)
-    logo_draw.text((label_x, 520), "XRAY", font=line_font, fill=(255, 176, 48, 255))
-    gradient_text("AmneziaWG 3.1", (center[0], 557), small_font, ((147, 51, 234), (70, 150, 255)), anchor="mm")
-    template.alpha_composite(logo)
-
-    buffer = io.BytesIO()
-    template.save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 def build_subscription_qr_image(url: str, *, premium: bool = True) -> bytes:
@@ -2808,7 +2747,17 @@ async def router_info(callback: CallbackQuery):
         "В поле <b>URI подключения</b> можно вставить одну VLESS-ссылку, если подписка не используется.\n\n"
         "<b>4. Выберите маршрутизацию</b>\n"
         "На вкладке <b>Условия</b> выберите нужные списки или укажите свои домены и IP-адреса.\n\n"
-        "<b>5. Запустите и проверьте</b>\n"
+        "<b>5. Настройте стабильную работу VPN</b>\n"
+        "В настройках Forkop включите <b>Отключить QUIC</b> (галочка должна быть установлена) и задайте тайм-аут DNS <code>5s</code>.\n\n"
+        "Для увеличения сетевых буферов подключитесь к роутеру по SSH и выполните:\n"
+        "<pre><code>cat &lt;&lt; 'EOF' &gt;&gt; /etc/sysctl.conf\n"
+        "net.core.rmem_max=16777216\n"
+        "net.core.wmem_max=16777216\n"
+        "net.ipv4.tcp_rmem=4096 131072 16777216\n"
+        "net.ipv4.tcp_wmem=4096 65536 16777216\n"
+        "EOF\n"
+        "sysctl -p</code></pre>\n\n"
+        "<b>6. Запустите и проверьте</b>\n"
         "Нажмите <b>Сохранить и применить</b>. В разделе <b>Статус</b> запустите диагностику и проверьте секции в Дашборде.\n\n"
         "<b>ℹ️ Важное ограничение:</b> тариф для роутера рассчитан на 1 подключённое устройство — сам роутер. "
         "В отдельный router-тариф не нужно копировать обычную подписку с 3 устройствами.\n\n"
@@ -3246,7 +3195,10 @@ async def send_expiry_reminders() -> None:
 
 async def reminder_loop() -> None:
     while True:
-        await send_expiry_reminders()
+        try:
+            await send_expiry_reminders()
+        except Exception:
+            log.exception("expiry reminder loop failed")
         await asyncio.sleep(3600)
 
 

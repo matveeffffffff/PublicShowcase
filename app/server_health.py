@@ -202,6 +202,65 @@ async def probe_mtr_endpoint(
         return {"ok": False, "error": f"Invalid MTR output: {exc}"}
 
 
+async def run_edge_check_ssh(
+    host: str,
+    user: str,
+    key_file: str,
+    known_hosts_file: str,
+    timeout: float = 900.0,
+) -> dict[str, Any]:
+    try:
+        process = await asyncio.create_subprocess_exec(
+            "ssh",
+            "-T",
+            "-i",
+            key_file,
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            f"UserKnownHostsFile={known_hosts_file}",
+            "-o",
+            "GlobalKnownHostsFile=/dev/null",
+            "-o",
+            "ConnectTimeout=10",
+            "-o",
+            "ConnectionAttempts=1",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=2",
+            f"{user}@{host}",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
+    except asyncio.TimeoutError:
+        process.kill()
+        await process.communicate()
+        return {"ok": False, "error": f"Диагностика SSH превысила тайм-аут {timeout:g} с"}
+    except asyncio.CancelledError:
+        process.kill()
+        await process.communicate()
+        raise
+
+    if process.returncode != 0:
+        detail = stderr.decode(errors="replace").strip()
+        return {
+            "ok": False,
+            "error": detail[:500] or f"SSH завершился с кодом {process.returncode}",
+        }
+
+    return {"ok": True, "output": stdout.decode(errors="replace")}
+
+
 def format_mtr_result(result: dict[str, Any]) -> str:
     if not result.get("ok"):
         return f"⚠️ MTR не выполнен: {result.get('error', 'неизвестная ошибка')}"

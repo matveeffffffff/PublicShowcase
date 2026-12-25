@@ -5,6 +5,8 @@ services:
     restart: unless-stopped
     volumes:
       - /etc/x-ui/x-ui.db:/data/x-ui.db:ro
+      - /etc/matvpnbot/edge-check/id_ed25519:/run/secrets/edge-check-key:ro
+      - /etc/matvpnbot/edge-check/known_hosts:/run/secrets/edge-check-known-hosts:ro
     extra_hosts:
       - "panel.example.com:host-gateway"
       - "p.example.com:host-gateway"

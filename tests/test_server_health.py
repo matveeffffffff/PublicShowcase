@@ -7,6 +7,7 @@ from app.server_health import (
     format_mtr_result,
     probe_mtr_endpoint,
     probe_tls_endpoint,
+    run_edge_check_ssh,
 )
 from app.xui import XUIClient
 
@@ -199,6 +200,56 @@ class MtrProbeTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "permission denied")
+
+
+class RemoteEdgeCheckTest(unittest.IsolatedAsyncioTestCase):
+    async def test_uses_pinned_host_key_and_runs_without_remote_command(self):
+        class Process:
+            returncode = 0
+
+            async def communicate(self):
+                return b"=== report ===\n", b""
+
+        with patch(
+            "app.server_health.asyncio.create_subprocess_exec",
+            new=AsyncMock(return_value=Process()),
+        ) as create_process:
+            result = await run_edge_check_ssh(
+                "203.0.113.11",
+                "edge-check",
+                "/run/secrets/edge-check-key",
+                "/run/secrets/edge-check-known-hosts",
+            )
+
+        args = create_process.await_args.args
+        self.assertEqual(args[0], "ssh")
+        self.assertIn("StrictHostKeyChecking=yes", args)
+        self.assertIn("UserKnownHostsFile=/run/secrets/edge-check-known-hosts", args)
+        self.assertEqual(args[-1], "edge-check@203.0.113.11")
+        self.assertNotIn("sudo", args)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "=== report ===\n")
+
+    async def test_reports_ssh_failure(self):
+        class Process:
+            returncode = 255
+
+            async def communicate(self):
+                return b"", b"Host key verification failed"
+
+        with patch(
+            "app.server_health.asyncio.create_subprocess_exec",
+            new=AsyncMock(return_value=Process()),
+        ):
+            result = await run_edge_check_ssh(
+                "203.0.113.11",
+                "edge-check",
+                "/key",
+                "/known_hosts",
+            )
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "Host key verification failed")
 
 
 if __name__ == "__main__":

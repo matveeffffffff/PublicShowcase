@@ -5,7 +5,13 @@ import sqlite3
 import tempfile
 from unittest.mock import patch
 
-from app.config import Plan, env_product_days, load_l4_health_checks, load_router_plans
+from app.config import (
+    Plan,
+    env_product_days,
+    load_edge_check_ssh,
+    load_l4_health_checks,
+    load_router_plans,
+)
 from app.router_monitor import (
     collect_router_alert_candidates,
     collect_router_signal_snapshots,
@@ -47,6 +53,35 @@ class L4HealthCheckConfigurationTest(unittest.TestCase):
         ):
             with self.assertRaises(RuntimeError):
                 load_l4_health_checks()
+
+
+class EdgeCheckSshConfigurationTest(unittest.TestCase):
+    def test_loads_restricted_remote_check_settings(self):
+        with patch.dict(
+            os.environ,
+            {
+                "EDGE_CHECK_SSH_HOST": "203.0.113.11",
+                "EDGE_CHECK_SSH_USER": "edge-check",
+                "EDGE_CHECK_SSH_KEY_FILE": "/run/secrets/edge-check-key",
+                "EDGE_CHECK_SSH_KNOWN_HOSTS_FILE": "/run/secrets/edge-check-known-hosts",
+                "EDGE_CHECK_TIMEOUT_SECONDS": "480",
+            },
+        ):
+            config = load_edge_check_ssh()
+
+        self.assertTrue(config.enabled)
+        self.assertEqual(config.host, "203.0.113.11")
+        self.assertEqual(config.user, "edge-check")
+        self.assertEqual(config.timeout_seconds, 480)
+
+    def test_rejects_invalid_host_and_timeout(self):
+        for name, value in (
+            ("EDGE_CHECK_SSH_HOST", "-oProxyCommand=bad"),
+            ("EDGE_CHECK_TIMEOUT_SECONDS", "30"),
+        ):
+            with self.subTest(name=name), patch.dict(os.environ, {name: value}):
+                with self.assertRaises(RuntimeError):
+                    load_edge_check_ssh()
 
 
 class RouterPlansConfigurationTest(unittest.TestCase):
